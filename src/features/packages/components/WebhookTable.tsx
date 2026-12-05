@@ -11,6 +11,10 @@ import Modal from '@shared/ui/Modal';
 import RadioGroup from '@shared/ui/forms/RadioGroup';
 import { createForm } from '@shared/ui/forms/form';
 import { Cell, Row, Table } from '@shared/ui/Table';
+import Paginated, {
+    createLocalPages,
+    paginatedItem,
+} from '@shared/ui/Paginated';
 import RemoveButton from '@shared/ui/RemoveButton';
 import { updateWorkflowMutation } from '@features/packages/api/workflows';
 import {
@@ -64,6 +68,10 @@ export default function WebhookTable(props: { workflow: Workflow }) {
         actions: t('ui.actions', 'Actions'),
     });
 
+    // The workflow's webhooks, from its program: 10 to a page.
+    const pages = createLocalPages(() => props.workflow.webhooks, {
+        pageSize: 10,
+    });
     return (
         <section class="workflow-panel">
             <div class="workflow-panel-head">
@@ -74,65 +82,83 @@ export default function WebhookTable(props: { workflow: Workflow }) {
                     )}
                 </p>
             </div>
-            <Table
-                data={props.workflow.webhooks}
-                headers={Object.values(column())}
-                placeholder={() => <>{t('webhook.none', 'No webhooks.')}</>}
-                tableProps={{ class: 'workflow-table' }}
-                render={({ item: hook }) => (
-                    <Row>
-                        <Cell label={column().address}>
-                            <CopyValue
-                                value={url(hook)}
-                                label={t('overview.copy', 'Copy the address')}
-                            />
-                        </Cell>
-                        <Cell label={column().secret}>
-                            <CopyValue
-                                value={secret(hook)}
-                                masked
-                                label={t('webhook.copy', 'Copy the secret')}
-                                showLabel={t('webhook.show', 'Show the secret')}
-                                hideLabel={t('webhook.hide', 'Hide the secret')}
-                                revealed={fresh() === hook.blockId}
-                            />
-                        </Cell>
-                        <Cell label={column().respond}>
-                            {respondText(hook.respond)}
-                        </Cell>
-                        <Cell
-                            label={column().actions}
-                            props={{ class: 'actions' }}
-                        >
-                            <span class="workflow-actions-cell">
-                                <Button
-                                    variant="icon"
-                                    aria-label={t(
-                                        'webhook.edit',
-                                        'Edit the webhook'
-                                    )}
-                                    title={t(
-                                        'webhook.edit',
-                                        'Edit the webhook'
-                                    )}
-                                    disabled={deletion.busy()}
-                                    onClick={() => setEditing(hook)}
+            <Paginated list={pages} mode="pages">
+                {(items) => (
+                    <Table
+                        data={items()}
+                        headers={Object.values(column())}
+                        placeholder={() => (
+                            <>{t('webhook.none', 'No webhooks.')}</>
+                        )}
+                        tableProps={{ class: 'workflow-table' }}
+                        render={({ item: hook }) => (
+                            <Row props={paginatedItem}>
+                                <Cell label={column().address}>
+                                    <CopyValue
+                                        value={url(hook)}
+                                        label={t(
+                                            'overview.copy',
+                                            'Copy the address'
+                                        )}
+                                    />
+                                </Cell>
+                                <Cell label={column().secret}>
+                                    <CopyValue
+                                        value={secret(hook)}
+                                        masked
+                                        label={t(
+                                            'webhook.copy',
+                                            'Copy the secret'
+                                        )}
+                                        showLabel={t(
+                                            'webhook.show',
+                                            'Show the secret'
+                                        )}
+                                        hideLabel={t(
+                                            'webhook.hide',
+                                            'Hide the secret'
+                                        )}
+                                        revealed={fresh() === hook.blockId}
+                                    />
+                                </Cell>
+                                <Cell label={column().respond}>
+                                    {respondText(hook.respond)}
+                                </Cell>
+                                <Cell
+                                    label={column().actions}
+                                    props={{ class: 'actions' }}
                                 >
-                                    <IconPencil />
-                                </Button>
-                                <RemoveButton
-                                    label={t(
-                                        'webhook.delete',
-                                        'Delete the webhook'
-                                    )}
-                                    disabled={deletion.busy()}
-                                    onClick={() => deletion.ask(hook)}
-                                />
-                            </span>
-                        </Cell>
-                    </Row>
+                                    <span class="workflow-actions-cell">
+                                        <Button
+                                            variant="icon"
+                                            aria-label={t(
+                                                'webhook.edit',
+                                                'Edit the webhook'
+                                            )}
+                                            title={t(
+                                                'webhook.edit',
+                                                'Edit the webhook'
+                                            )}
+                                            disabled={deletion.busy()}
+                                            onClick={() => setEditing(hook)}
+                                        >
+                                            <IconPencil />
+                                        </Button>
+                                        <RemoveButton
+                                            label={t(
+                                                'webhook.delete',
+                                                'Delete the webhook'
+                                            )}
+                                            disabled={deletion.busy()}
+                                            onClick={() => deletion.ask(hook)}
+                                        />
+                                    </span>
+                                </Cell>
+                            </Row>
+                        )}
+                    />
                 )}
-            />
+            </Paginated>
 
             <Modal
                 open={!!editing()}

@@ -9,6 +9,10 @@ import ErrorSummary from '@shared/ui/forms/ErrorSummary';
 import Field from '@shared/ui/forms/Field';
 import Modal from '@shared/ui/Modal';
 import { Cell, Row, Table } from '@shared/ui/Table';
+import Paginated, {
+    createLocalPages,
+    paginatedItem,
+} from '@shared/ui/Paginated';
 import RemoveButton from '@shared/ui/RemoveButton';
 import TimeZoneField from '@shared/ui/forms/TimeZoneField';
 import { createForm } from '@shared/ui/forms/form';
@@ -44,6 +48,10 @@ export default function ScheduleTable(props: { workflow: Workflow }) {
         actions: t('ui.actions', 'Actions'),
     });
 
+    // The workflow's schedules, from its program: 10 to a page.
+    const pages = createLocalPages(() => props.workflow.schedules, {
+        pageSize: 10,
+    });
     return (
         <section class="workflow-panel">
             <div class="workflow-panel-head">
@@ -58,53 +66,66 @@ export default function ScheduleTable(props: { workflow: Workflow }) {
                     {t('schedule.add', 'Add a schedule')}
                 </Button>
             </div>
-            <Table
-                data={props.workflow.schedules}
-                headers={Object.values(column())}
-                placeholder={() => <>{t('schedule.none', 'No schedules.')}</>}
-                tableProps={{ class: 'workflow-table' }}
-                render={({ item: schedule }) => (
-                    <Row>
-                        <Cell label={column().cron}>
-                            <code class="workflow-code">{schedule.cron}</code>
-                        </Cell>
-                        <Cell label={column().zone} text={schedule.timeZone} />
-                        <Cell label={column().next}>
-                            {date(schedule.nextRunAt)}
-                        </Cell>
-                        <Cell
-                            label={column().actions}
-                            props={{ class: 'actions' }}
-                        >
-                            <span class="workflow-actions-cell">
-                                <Button
-                                    variant="icon"
-                                    aria-label={t(
-                                        'schedule.edit',
-                                        'Edit the schedule'
-                                    )}
-                                    title={t(
-                                        'schedule.edit',
-                                        'Edit the schedule'
-                                    )}
-                                    disabled={deletion.busy()}
-                                    onClick={() => setEditing(schedule)}
-                                >
-                                    <IconPencil />
-                                </Button>
-                                <RemoveButton
-                                    label={t(
-                                        'schedule.delete',
-                                        'Delete the schedule'
-                                    )}
-                                    disabled={deletion.busy()}
-                                    onClick={() => deletion.ask(schedule)}
+            <Paginated list={pages} mode="pages">
+                {(items) => (
+                    <Table
+                        data={items()}
+                        headers={Object.values(column())}
+                        placeholder={() => (
+                            <>{t('schedule.none', 'No schedules.')}</>
+                        )}
+                        tableProps={{ class: 'workflow-table' }}
+                        render={({ item: schedule }) => (
+                            <Row props={paginatedItem}>
+                                <Cell label={column().cron}>
+                                    <code class="workflow-code">
+                                        {schedule.cron}
+                                    </code>
+                                </Cell>
+                                <Cell
+                                    label={column().zone}
+                                    text={schedule.timeZone}
                                 />
-                            </span>
-                        </Cell>
-                    </Row>
+                                <Cell label={column().next}>
+                                    {date(schedule.nextRunAt)}
+                                </Cell>
+                                <Cell
+                                    label={column().actions}
+                                    props={{ class: 'actions' }}
+                                >
+                                    <span class="workflow-actions-cell">
+                                        <Button
+                                            variant="icon"
+                                            aria-label={t(
+                                                'schedule.edit',
+                                                'Edit the schedule'
+                                            )}
+                                            title={t(
+                                                'schedule.edit',
+                                                'Edit the schedule'
+                                            )}
+                                            disabled={deletion.busy()}
+                                            onClick={() => setEditing(schedule)}
+                                        >
+                                            <IconPencil />
+                                        </Button>
+                                        <RemoveButton
+                                            label={t(
+                                                'schedule.delete',
+                                                'Delete the schedule'
+                                            )}
+                                            disabled={deletion.busy()}
+                                            onClick={() =>
+                                                deletion.ask(schedule)
+                                            }
+                                        />
+                                    </span>
+                                </Cell>
+                            </Row>
+                        )}
+                    />
                 )}
-            />
+            </Paginated>
 
             <Modal
                 open={!!editing()}

@@ -240,6 +240,25 @@ describe('ApiClientsPage secret', () => {
 });
 
 describe('ApiClientsPage list', () => {
+    it('shows 20 clients to a page, with Previous and Next', async () => {
+        const many = Array.from({ length: 25 }, (_, i) =>
+            client({ id: `c${i + 1}`, name: `bot${i + 1}` })
+        );
+        fakeApi({
+            ...signedIn,
+            'GET /api/v1/api-clients': () => json(200, many),
+        });
+        renderPage(() => <ApiClientsPage />);
+
+        expect(await screen.findByText('bot20')).toBeTruthy();
+        expect(screen.queryByText('bot21')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+        expect(await screen.findByText('bot25')).toBeTruthy();
+        expect(screen.queryByText('bot1')).toBeNull();
+        await expectNoA11yViolations();
+    });
+
     it('shows a failed list as an error, not as an empty list', async () => {
         fakeApi({
             ...signedIn,
