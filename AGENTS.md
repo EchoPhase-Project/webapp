@@ -201,6 +201,10 @@ The full rules are in [data.md](docs/contributing/data.md#the-session).
 
 ### UI and styles
 
+The principles behind these rules, and the voice of the UI texts, are in
+[ux-principles.md](docs/contributing/ux-principles.md). If no rule applies
+to a new screen, use these principles.
+
 The full rules are in [ui.md](docs/contributing/ui.md),
 [forms.md](docs/contributing/forms.md),
 [styles.md](docs/contributing/styles.md), and

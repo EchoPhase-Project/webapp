@@ -58,6 +58,7 @@ topic:
 
 | File                                                   | Topic                                                                                   |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [ux-principles.md](docs/contributing/ux-principles.md) | The principles of the UI and the voice of its texts, with the reasons                   |
 | [layout.md](docs/contributing/layout.md)               | The folders, the imports, the folders of the components, the frame, and the page widths |
 | [code-style.md](docs/contributing/code-style.md)       | Formatting, names, comments, the shared helpers, the developer aids                     |
 | [ui.md](docs/contributing/ui.md)                       | The shared components, the controls, the panels, the list controls, the icons           |
