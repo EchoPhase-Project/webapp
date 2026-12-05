@@ -31,3 +31,4 @@ English.
 | [0013](0013-one-icon-set.md)             | One icon set, Tabler, only through `icons.ts`                             | Accepted |
 | [0014](0014-paginated.md)                | `Paginated`: one component for every paged list                           | Accepted |
 | [0015](0015-popover-api.md)              | The Popover API for non-modal panels, with a fallback                     | Accepted |
+| [0016](0016-realtime-cache-rules.md)     | Realtime events change the cache through rules; components only react     | Accepted |

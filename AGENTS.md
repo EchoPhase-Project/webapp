@@ -103,7 +103,7 @@ The full rules are in [data.md](docs/contributing/data.md) and
   files and in `shared/api/auth.ts`. Components import the descriptions.
   ESLint enforces this rule.
 - Give the exports these names: `<entity>Keys`, `<noun>Query`,
-  `<noun>InfiniteQuery`, `<verb><Entity>Mutation`. For other exports,
+  `<noun>InfiniteQuery`, `<verb><Entity>Mutation`, `<noun>Realtime`. For other exports,
   `src/app/structure.test.ts` has a short list.
 - To send a file, use `multipart(fields)`. Do not write `as unknown as` for
   a body.
@@ -186,6 +186,19 @@ onOk)` from `@shared/ui/ConfirmDialog`. Open the dialog with `ask(item)`,
   the dialog. Do not write an item signal, a cancel function, or
   `setErrors({})` for a dialog.
 - Put the page steps (go to a page) in `onOk` of `createConfirm`.
+
+### Realtime events
+
+The full rules are in
+[data.md](docs/contributing/data.md#realtime-events).
+
+- If an event changes data in the cache, write a rule in the
+  `<noun>Realtime` object of the API file of the feature. Add the object
+  to `src/app/realtime-rules.ts`.
+- Do not change the cache in a `useRealtimeEvent` subscriber. Use the
+  subscriber only for a reaction on the screen.
+- Put the keys that the events keep current in `keys`. After a reconnect,
+  the open queries of these keys load again.
 
 ### Session
 

@@ -159,6 +159,37 @@ server contract. Do not write a response type manually in `types.ts`.
   invalidate the list for these changes. An invalidation fetches all the
   loaded pages again, one after the other.
 
+## Realtime events
+
+The gateway sends events: a run started, a run done, a new notification.
+ADR [0016](../adr/0016-realtime-cache-rules.md) tells why the rules below
+apply.
+
+- If an event changes data in the cache, write a rule for it. Put the
+  rule in a `RealtimeRules` object in the API file of the feature, for
+  example `runRealtime` in `packages/api/runs.ts`. Do not change the cache
+  in a component subscriber. A component subscriber misses all events while
+  the component is not on the page.
+- Add the object to the list in `src/app/realtime-rules.ts`. `Layout`
+  binds the list to the cache of the session.
+- Give each rule a `parse` function that examines the shape of the event.
+  Events are not in the API contract, and only `parse` examines them.
+- If the event contains the data, patch the cache in `apply`. If the event
+  only tells that data changed, invalidate the query.
+- Give the rule a `fallback` for an event with an unknown shape. Usually,
+  the fallback invalidates the query. If the event is only a preview (run
+  progress), do not give a fallback. The next event corrects the preview.
+- Put the query keys that the events keep current in `keys`. After a
+  reconnect, the binding gets the open queries of these keys again. The
+  server does not send again the events of the time without a connection.
+- If only events write some data (the live entries of runs), remove that
+  data in `resync`.
+- For a reaction on the screen (a notice, an announcement), use
+  `useRealtimeEvent` in the component. Do not change the cache there.
+- Test a rule with `fakeRealtimeFeed()` from
+  `@shared/testing/realtime-feed`. Use the exact shape that the server
+  sends, and write the name of the server class in a comment.
+
 ## The session
 
 Each session has its own `QueryClient`. When the user signs in or signs out,
