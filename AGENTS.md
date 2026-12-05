@@ -197,8 +197,9 @@ The full rules are in
   to `src/app/realtime-rules.ts`.
 - Do not change the cache in a `useRealtimeEvent` subscriber. Use the
   subscriber only for a reaction on the screen.
-- Put the keys that the events keep current in `keys`. After a reconnect,
-  the open queries of these keys load again.
+- Put the keys that the events keep current in `keys`. If the server
+  sends `resync` after a reconnect, the open queries of these keys load
+  again.
 
 ### Session
 

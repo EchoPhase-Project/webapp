@@ -180,8 +180,10 @@ apply.
   the fallback invalidates the query. If the event is only a preview (run
   progress), do not give a fallback. The next event corrects the preview.
 - Put the query keys that the events keep current in `keys`. After a
-  reconnect, the binding gets the open queries of these keys again. The
-  server does not send again the events of the time without a connection.
+  reconnect, the server sends again the events of the time without a
+  connection. If it cannot, it sends `resync`, and the binding gets the
+  open queries of these keys again. Thus, the cache is correct in the two
+  cases.
 - If only events write some data (the live entries of runs), remove that
   data in `resync`.
 - For a reaction on the screen (a notice, an announcement), use

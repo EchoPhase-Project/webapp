@@ -37,7 +37,8 @@ A hybrid.
   change still uses `useRealtimeEvent` in its component. The bell now only
   announces; the inbox merge is a rule.
 - **Refresh after a reconnect.** The provider calls `onReconnect` handlers
-  on every handshake ack that follows a drop (not on the first connect).
+  on a handshake ack that follows a drop (not on the first connect) when
+  the missed events were not replayed.
   The binding then invalidates each feature's `keys` once with
   `refetchType: 'active'` (open queries refetch, closed ones only go
   stale) and runs its `resync` for data only events write (the runs' live
@@ -66,8 +67,9 @@ previews (run progress) and never invalidate per event.
 - A new event that changes data needs a rule in its feature's API file and
   a test; the structure test allows the `…Realtime` export name.
 - Events lost during a drop are covered by the refetch, at the cost of one
-  request per open query after each reconnect. The server's event log
-  (todo `server/realtime-event-log.md`) will replay missed events instead,
-  and fall back to this refresh only when the client is too far behind.
+  request per open query after each reconnect. Since the server's event log
+  (server ADR 0004), the provider sends the last event id and the server
+  replays what came after it, so the refresh runs only when the server
+  answers `resync` (too far behind) or keeps no log.
 - A run still busy after a reconnect loses its failure list until its next
   event; its step count comes back with the next progress event.
