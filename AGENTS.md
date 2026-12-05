@@ -141,6 +141,9 @@ The full rules are in [data.md](docs/contributing/data.md) and
   `cursorPages`.
 - Show such a list with `Paginated` from `@shared/ui/Paginated`. Do not
   write "Show more", `LoadError`, or the empty text around the list.
+- If a list is whole on the client (one response, a workflow's webhooks),
+  use `createLocalPages(items, { pageSize })` and `Paginated`. Do not slice
+  an array into pages yourself.
 - Use `mode="more"` (the default) or `mode="pages"`. Add `auto` to load the
   next page when the end of the list comes into view.
 - Give each item `paginatedItem`: `<Row props={paginatedItem}>`,

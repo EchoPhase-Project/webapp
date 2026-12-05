@@ -1,4 +1,4 @@
-import { createMemo } from 'solid-js';
+import { createMemo, type Accessor } from 'solid-js';
 import {
     useInfiniteQuery,
     type GetNextPageParamFunction,
@@ -48,7 +48,9 @@ export type CursorListData<T> = InfiniteData<Page<T>, string | undefined>;
  * `createPagination`), which adds "Show more" or the pages, the states and
  * the focus.
  */
-export function createPagedList<T>(describe: () => CursorListOptions<T>) {
+export function createPagedList<T>(
+    describe: () => CursorListOptions<T>
+): PagedList<T> {
     const query = useInfiniteQuery(describe);
 
     // Which list this is: another search or filter is another key.
@@ -97,8 +99,30 @@ export function createPagedList<T>(describe: () => CursorListOptions<T>) {
     };
 }
 
-/** A list fetched a page at a time (createPagedList). */
-export type PagedList<T> = ReturnType<typeof createPagedList<T>>;
+/**
+ * A list shown a page at a time: fetched by cursor (createPagedList) or
+ * whole on the client (createLocalPages). Paginated and createPagination
+ * take either.
+ */
+export interface PagedList<T> {
+    /** Which list this is: another search or filter is another key. */
+    key: Accessor<string>;
+    /** The loaded pages, each its items, in order. */
+    pages: Accessor<T[][]>;
+    items: Accessor<T[]>;
+    /** Another page can come. */
+    more: Accessor<boolean>;
+    loading: Accessor<boolean>;
+    /** The first page has come. */
+    loaded: Accessor<boolean>;
+    error: Accessor<Error | null>;
+    /** While a next page is on its way (not the first one). */
+    fetchingMore: Accessor<boolean>;
+    /** While the list or a page is asked for again (for LoadError). */
+    retrying: Accessor<boolean>;
+    loadMore: () => void;
+    retry: () => void;
+}
 
 /**
  * The list with a fresh first page merged in by id: items it did not hold

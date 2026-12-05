@@ -130,6 +130,13 @@ server contract. Do not write a response type manually in `types.ts`.
   write "Show more", `LoadError`, or the empty text around the list.
   `Paginated` uses the states of `QueryState`, and a failed next page shows
   under the items. Thus, all lists in pages behave in the same way.
+- If a list comes whole from one response or from other data (the API
+  clients, the webhooks of a workflow), use `createLocalPages(items,
+{ pageSize, key })` from `@shared/ui/Paginated`. Show it with `Paginated`
+  as a list from the server. Do not slice an array into pages yourself.
+  The two sources then give the same modes, focus, and live region.
+- Give `createLocalPages` a `key` for a search or a filter. A new key starts
+  on the first page. A change of the items keeps the page.
 - Use `mode="more"` (the default) for a list that grows: "Show more" adds
   the next page. Add `auto` to load the next page when the end of the list
   comes into view (the Explore cards).

@@ -4,7 +4,11 @@ import { ApiError } from '@shared/api/client';
 import { createPagedList, cursorPages } from '@shared/api/paged-list';
 import Card from '@shared/ui/Card';
 import Masonry from '@shared/ui/Masonry';
-import Paginated, { paginatedItem } from '@shared/ui/Paginated';
+import Button from '@shared/ui/Button';
+import Paginated, {
+    createLocalPages,
+    paginatedItem,
+} from '@shared/ui/Paginated';
 import QueryState from '@shared/ui/QueryState';
 import Switch from '@shared/ui/Switch';
 import { Cell, Row, Table } from '@shared/ui/Table';
@@ -181,6 +185,32 @@ function PagesSample() {
     );
 }
 
+const LOCAL_RUNS: Run[] = Array.from({ length: 23 }, (_, i) => ({
+    id: `local${i + 1}`,
+    name: `Run ${i + 1}`,
+    text: i % 3 === 0 ? 'Sent a message' : 'Saved a value',
+}));
+
+function LocalSample() {
+    const [items, setItems] = createSignal(LOCAL_RUNS);
+    const list = createLocalPages(items, { pageSize: 5 });
+    return (
+        <>
+            <div class="actions-row">
+                <Button
+                    variant="ghost"
+                    onClick={() => setItems((all) => all.slice(0, -1))}
+                >
+                    Remove the last run
+                </Button>
+            </div>
+            <Paginated list={list} mode="pages" empty="No runs yet.">
+                {(shown) => <RunTable items={shown()} />}
+            </Paginated>
+        </>
+    );
+}
+
 function MasonrySample() {
     const { list, switches } = useFakeRuns('masonry');
     return (
@@ -232,6 +262,9 @@ export default function DataPage() {
                     </DevSample>
                     <DevSample title="Mode more with auto, a Masonry">
                         <MasonrySample />
+                    </DevSample>
+                    <DevSample title="A list whole on the client (createLocalPages), mode pages">
+                        <LocalSample />
                     </DevSample>
                 </DevGrid>
             </DevSection>

@@ -42,6 +42,11 @@ export default function Paginated<T>(props: {
     // eslint-disable-next-line solid/reactivity
     const pages = createPagination(props.list, { mode: () => props.mode });
     const loaded = () => props.list.loaded();
+    // A list whole from the start (createLocalPages) has no load of its own:
+    // no scope of its own either, so a page's scope around it (QueryState
+    // with a placeholder) still gives its rows their loading form.
+    // eslint-disable-next-line solid/reactivity
+    const ownLoad = !props.list.loaded();
     return (
         <div
             class={['paginated', props.class].filter(Boolean).join(' ')}
@@ -56,7 +61,7 @@ export default function Paginated<T>(props: {
                 retrying={props.list.retrying()}
                 onRetry={props.list.retry}
                 pending={!loaded()}
-                skeleton
+                skeleton={ownLoad}
                 empty={props.list.items().length === 0}
                 emptyText={props.empty}
                 emptyAction={props.emptyAction}
