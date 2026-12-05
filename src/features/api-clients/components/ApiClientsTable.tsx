@@ -2,12 +2,22 @@ import type { ApiClient } from '@shared/api/types';
 import { useDateFormat } from '@shared/lib/date-format';
 import { useLocalizer } from '@shared/i18n/i18n-context';
 import { Table, Cell, Row } from '@shared/ui/Table';
+import CopyValue from '@shared/ui/CopyValue';
 import RemoveButton from '@shared/ui/RemoveButton';
 
-const COLUMNS = ['name', 'expires', 'last_used', 'created', 'actions'] as const;
+const COLUMNS = [
+    'name',
+    'id',
+    'expires',
+    'last_used',
+    'created',
+    'actions',
+] as const;
 // Each column's key and English text; the shared words are site-wide.
 const COLUMN_TEXT: Record<(typeof COLUMNS)[number], [string, string]> = {
     name: ['ui.name', 'Name'],
+    // The public id a bot sends to POST /api/v1/auth/token.
+    id: ['columns.id', 'Client ID'],
     expires: ['columns.expires', 'Expires'],
     last_used: ['columns.last_used', 'Last used'],
     created: ['columns.created', 'Created'],
@@ -35,6 +45,14 @@ export default function ApiClientsTable(props: {
             render={({ item: client }) => (
                 <Row>
                     <Cell label={column('name')} text={client.name} />
+                    <Cell label={column('id')}>
+                        <CopyValue
+                            value={client.id}
+                            label={t('copy_id_named', 'Copy the ID of {name}', {
+                                name: client.name,
+                            })}
+                        />
+                    </Cell>
                     <Cell
                         label={column('expires')}
                         text={show(client.expiresAt)}

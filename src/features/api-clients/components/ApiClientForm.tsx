@@ -5,10 +5,11 @@ import ErrorSummary from '@shared/ui/forms/ErrorSummary';
 import Field from '@shared/ui/forms/Field';
 import { createForm } from '@shared/ui/forms/form';
 import { createApiClientMutation } from '@features/api-clients/api';
+import type { CreatedClient } from './SecretNotice';
 
-/** A new API client: its name and an optional expiry; hands back the secret. */
+/** A new API client: its name and an optional expiry; hands back its id and secret. */
 export default function ApiClientForm(props: {
-    onCreated: (secret: string) => void;
+    onCreated: (created: CreatedClient) => void;
 }) {
     const t = useLocalizer('api-clients');
     // expiresAt: a datetime-local value (the browser's local time),
@@ -22,7 +23,11 @@ export default function ApiClientForm(props: {
     const create = form.onSubmit((v) =>
         createClient.run(
             { name: v.name, expiresAt: DateHelper.fromLocalInput(v.expiresAt) },
-            (client) => props.onCreated(client.clientSecret)
+            (answer) =>
+                props.onCreated({
+                    id: answer.client.id,
+                    secret: answer.clientSecret,
+                })
         )
     );
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage } from '@shared/testing/render-page';
@@ -86,8 +86,10 @@ describe('ApiClientsPage', () => {
         const shown = await screen.findByText('s3cr3t');
         // Announced: a short message, never the secret itself, which stays
         // plain, visible text for the user to read when they move to it.
-        expect(status.textContent).toBe(
-            'Client created. Copy the secret now: it is shown only once.'
+        await waitFor(() =>
+            expect(status.textContent).toBe(
+                'Client created. Copy the secret now: it is shown only once.'
+            )
         );
         expect(status.textContent).not.toContain('s3cr3t');
         expect(status.contains(shown)).toBe(false);
@@ -109,10 +111,11 @@ describe('ApiClientsPage', () => {
 });
 
 describe('ApiClientsPage secret', () => {
-    it('announces "Copied" in the same region, without the secret', async () => {
+    it("shows the new client's id and secret, each copyable; announces the copy, never the secret", async () => {
+        const writeText = vi.fn(() => Promise.resolve());
         Object.defineProperty(navigator, 'clipboard', {
             configurable: true,
-            value: { writeText: () => Promise.resolve() },
+            value: { writeText },
         });
         fakeApi({
             ...signedIn,
@@ -128,11 +131,41 @@ describe('ApiClientsPage secret', () => {
         });
         fireEvent.click(screen.getByRole('button', { name: 'Create' }));
         await screen.findByText('s3cr3t');
-
+        expect(document.querySelector('.secret-notice')?.textContent).toContain(
+            'c1'
+        );
         const status = notice();
-        fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-        await waitFor(() => expect(status.textContent).toBe('Copied'));
-        expect(screen.getByText('s3cr3t')).toBeTruthy();
+        await waitFor(() =>
+            expect(status.textContent).toContain('Client created')
+        );
+        const message = status.textContent;
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Copy the client ID' })
+        );
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith('c1'));
+        const copySecret = screen.getByRole('button', {
+            name: 'Copy the secret',
+        });
+        fireEvent.click(copySecret);
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith('s3cr3t'));
+        // The copy is said in the value's own region; the button keeps its name.
+        await waitFor(() =>
+            expect(copySecret.closest('.copy-value')?.textContent).toContain(
+                'Copied'
+            )
+        );
+        expect(copySecret.getAttribute('aria-label')).toBe('Copy the secret');
+        expect(
+            document.querySelector('[aria-label*="s3cr3t"], [title*="s3cr3t"]')
+        ).toBeNull();
+        // The notice's region keeps its message; no region carries the secret.
+        expect(status.textContent).toBe(message);
+        expect(
+            screen
+                .getAllByRole('status')
+                .some((r) => r.textContent?.includes('s3cr3t'))
+        ).toBe(false);
 
         // Done hides the secret; the region stays on the page, empty.
         fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -141,6 +174,68 @@ describe('ApiClientsPage secret', () => {
         expect(status.textContent).toBe('');
         await expectNoA11yViolations();
         Reflect.deleteProperty(navigator, 'clipboard');
+    });
+
+    it("lists each client's id with a button that copies it", async () => {
+        fakeApi({
+            ...signedIn,
+            'GET /api/v1/api-clients': () => json(200, [client()]),
+        });
+        renderPage(() => <ApiClientsPage />);
+
+        expect(
+            await screen.findByRole('button', { name: 'Copy the ID of bot' })
+        ).toBeTruthy();
+        expect(screen.getByText('c1').tagName).toBe('CODE');
+        await expectNoA11yViolations();
+    });
+
+    it('announces a second client made while the notice shows', async () => {
+        let n = 0;
+        fakeApi({
+            ...signedIn,
+            'GET /api/v1/api-clients': () => json(200, []),
+            'POST /api/v1/api-clients': () => {
+                n += 1;
+                return json(200, {
+                    client: client({ id: `c${n}`, name: `bot${n}` }),
+                    clientSecret: `s3cr3t${n}`,
+                });
+            },
+        });
+        renderPage(() => <ApiClientsPage />);
+        const create = async (name: string) => {
+            fireEvent.click(
+                await screen.findByRole('button', { name: 'New client' })
+            );
+            fireEvent.input(await screen.findByLabelText('Name'), {
+                target: { value: name },
+            });
+            fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+        };
+
+        await create('bot1');
+        await screen.findByText('s3cr3t1');
+        const status = notice();
+        await waitFor(() =>
+            expect(status.textContent).toContain('Client created')
+        );
+        const texts: string[] = [];
+        const watch = new MutationObserver(() =>
+            texts.push(status.textContent ?? '')
+        );
+        watch.observe(status, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+        });
+        await create('bot2');
+        await screen.findByText('s3cr3t2');
+
+        // Emptied, then the message again: a screen reader hears it twice.
+        await waitFor(() => expect(texts.at(-1)).toContain('Client created'));
+        expect(texts).toContain('');
+        watch.disconnect();
     });
 });
 

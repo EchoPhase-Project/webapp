@@ -12,7 +12,7 @@ import type { ApiClient } from '@shared/api/types';
 import { apiClientsQuery, deleteApiClientMutation } from './api';
 import ApiClientForm from './components/ApiClientForm';
 import ApiClientsTable from './components/ApiClientsTable';
-import SecretNotice from './components/SecretNotice';
+import SecretNotice, { type CreatedClient } from './components/SecretNotice';
 import './api-clients.scss';
 
 /** The signed-in user's API clients: the list, a new one in a dialog. */
@@ -29,16 +29,16 @@ export default function ApiClientsPage() {
 
     const clients = useQuery(() => apiClientsQuery());
     const [creating, setCreating] = createSignal(false);
-    const [secret, setSecret] = createSignal<string | null>(null);
+    const [created, setCreated] = createSignal<CreatedClient | null>(null);
     // A failure shows in the dialog, which stays open.
     const deletion = createConfirm(
         deleteApiClientMutation,
         (client: ApiClient) => client.id
     );
 
-    function created(value: string) {
+    function onCreated(client: CreatedClient) {
         setCreating(false);
-        setSecret(value);
+        setCreated(client);
     }
 
     return (
@@ -58,7 +58,10 @@ export default function ApiClientsPage() {
                 }
             />
 
-            <SecretNotice secret={secret()} onDismiss={() => setSecret(null)} />
+            <SecretNotice
+                created={created()}
+                onDismiss={() => setCreated(null)}
+            />
 
             <QueryState query={clients} placeholder={[]}>
                 {(list) => (
@@ -77,7 +80,7 @@ export default function ApiClientsPage() {
             >
                 {/* Made again each time it opens: no old values or errors. */}
                 <Show when={creating()}>
-                    <ApiClientForm onCreated={created} />
+                    <ApiClientForm onCreated={onCreated} />
                 </Show>
             </Modal>
 

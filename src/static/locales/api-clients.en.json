@@ -12,10 +12,14 @@
   "columns": {
     "expires": "Expires",
     "last_used": "Last used",
-    "created": "Created"
+    "created": "Created",
+    "id": "Client ID"
   },
   "new": "New client",
-  "copy": "Copy",
+  "client_id": "Client ID:",
+  "copy_id": "Copy the client ID",
+  "copy_id_named": "Copy the ID of {name}",
+  "copy_secret": "Copy the secret",
   "confirm_delete": {
     "title": "Delete this API client?",
     "text": "{name} stops working at once: bots and scripts using it can no longer sign in."
