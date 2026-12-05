@@ -6,6 +6,8 @@ import {
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
 import type { Note, NoteInput, NoteShare } from '@shared/api/types';
+import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
+import { notificationKindOf } from './note-events';
 
 export const noteKeys = {
     all: ['notes'] as const,
@@ -152,3 +154,25 @@ export const unshareNoteMutation = (queryClient: QueryClient, id: string) =>
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: noteKeys.shares(id) }),
     });
+
+/**
+ * A note shared with the user shows up in an open list: asked again, as the
+ * event (a notification) does not carry the note. After a reconnect the
+ * notes are asked again: a share sent during the drop is lost.
+ */
+export const noteRealtime: RealtimeRules = {
+    events: {
+        'notification.created': realtimeRule({
+            parse: notificationKindOf,
+            apply: (kind, queryClient) => {
+                if (kind === 'note_shared')
+                    void queryClient.invalidateQueries({
+                        queryKey: noteKeys.all,
+                    });
+            },
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({ queryKey: noteKeys.all }),
+        }),
+    },
+    keys: [noteKeys.all],
+};

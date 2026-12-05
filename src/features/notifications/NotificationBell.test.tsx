@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSignal } from 'solid-js';
+import { onCleanup } from 'solid-js';
+import { useQueryClient } from '@tanstack/solid-query';
 import { fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage } from '@shared/testing/render-page';
 import { expectNoA11yViolations } from '@shared/testing/axe';
-import NotificationBell, { type NotificationFeed } from './NotificationBell';
+import {
+    bindRealtimeRules,
+    type RealtimeFeed,
+} from '@shared/api/realtime-rules';
+import { fakeRealtimeFeed } from '@shared/testing/realtime-feed';
+import { notificationRealtime } from './api';
+import NotificationBell from './NotificationBell';
 
 const INBOX = 'GET /api/v1/notifications';
 
@@ -21,22 +28,17 @@ const item = (over: Record<string, unknown> = {}) => ({
     ...over,
 });
 
-function feed() {
-    const handlers = new Map<string, (e: { [key: string]: unknown }) => void>();
-    const [status, setStatus] = createSignal('open');
-    const value: NotificationFeed = {
-        subscribe: (type, handler) => {
-            handlers.set(type, handler);
-            return () => handlers.delete(type);
-        },
-        status,
-    };
-    return {
-        value,
-        setStatus,
-        emit: (type: string, e: { [key: string]: unknown }) =>
-            handlers.get(type)?.({ type, ...e }),
-    };
+const feed = fakeRealtimeFeed;
+
+/** The bell, with the inbox's realtime rules bound as Layout binds them. */
+function Bell(props: { feed: RealtimeFeed }) {
+    const queryClient = useQueryClient();
+    // The feed is fixed for the test's life: bound once, as Layout does.
+    onCleanup(
+        // eslint-disable-next-line solid/reactivity
+        bindRealtimeRules(props.feed, queryClient, [notificationRealtime])
+    );
+    return <NotificationBell feed={props.feed} />;
 }
 
 const created = (over: Record<string, unknown> = {}) => ({
@@ -78,7 +80,7 @@ describe('NotificationBell', () => {
         });
         const { value, emit } = feed();
 
-        renderPage(() => <NotificationBell feed={value} />);
+        renderPage(() => <Bell feed={value} />);
 
         await openBell('Notifications (1 unread)');
         expect(screen.getByText('Build done')).toBeTruthy();
@@ -111,7 +113,7 @@ describe('NotificationBell', () => {
             [INBOX]: () => json(200, { items: [item()], unread: 1 }),
         });
         const { value, emit } = feed();
-        renderPage(() => <NotificationBell feed={value} />);
+        renderPage(() => <Bell feed={value} />);
         await openBell('Notifications (1 unread)');
 
         emit('notification.created', created());
@@ -132,7 +134,7 @@ describe('NotificationBell', () => {
             [INBOX]: () => json(200, { items, unread: 0 }),
         });
         const { value, emit } = feed();
-        renderPage(() => <NotificationBell feed={value} />);
+        renderPage(() => <Bell feed={value} />);
         await openBell('Notifications');
         await waitFor(() => expect(titles()).toHaveLength(50));
 
@@ -153,7 +155,7 @@ describe('NotificationBell', () => {
             [INBOX]: () => new Promise<Response>((r) => (answer = r)),
         });
         const { value, emit } = feed();
-        renderPage(() => <NotificationBell feed={value} />);
+        renderPage(() => <Bell feed={value} />);
         await waitFor(() => expect(api.calls(INBOX)).toHaveLength(1));
 
         emit('notification.created', created({ id: 'a3', title: 'Deployed' }));
@@ -177,7 +179,7 @@ describe('NotificationBell', () => {
             [INBOX]: () => json(200, { items, unread: items.length }),
         });
         const { value, emit } = feed();
-        renderPage(() => <NotificationBell feed={value} />);
+        renderPage(() => <Bell feed={value} />);
         await openBell('Notifications (1 unread)');
 
         items = [item({ id: 'a3', title: 'From the server' }), item()];
@@ -189,22 +191,22 @@ describe('NotificationBell', () => {
         expect(screen.queryByText('Renamed field')).toBeNull();
         expect(api.calls(INBOX)).toHaveLength(2);
         expect(warn).toHaveBeenCalledTimes(1);
-        expect(warn.mock.calls[0]).toContain('notification.created');
+        expect(String(warn.mock.calls[0]?.[0])).toContain(
+            'notification.created'
+        );
     });
 
-    it('checks the inbox with the server when the feed opens again', async () => {
+    it('checks the inbox with the server after a reconnect', async () => {
         const api = fakeApi({
             ...signedIn,
             [INBOX]: () => json(200, { items: [item()], unread: 1 }),
         });
-        const { value, setStatus } = feed();
-        renderPage(() => <NotificationBell feed={value} />);
+        const { value, reconnect } = feed();
+        renderPage(() => <Bell feed={value} />);
         await screen.findByRole('button', { name: 'Notifications (1 unread)' });
         expect(api.calls(INBOX)).toHaveLength(1);
 
-        setStatus('reconnecting');
-        expect(api.calls(INBOX)).toHaveLength(1);
-        setStatus('open');
+        reconnect();
 
         await waitFor(() => expect(api.calls(INBOX)).toHaveLength(2));
     });
@@ -217,7 +219,7 @@ describe('NotificationBell', () => {
             'POST /api/v1/notifications/a1/read': () =>
                 new Promise<Response>((r) => (answer = r)),
         });
-        renderPage(() => <NotificationBell feed={feed().value} />);
+        renderPage(() => <Bell feed={feed().value} />);
         await openBell('Notifications (1 unread)');
 
         fireEvent.click(screen.getByText('Build done'));
@@ -241,7 +243,7 @@ describe('NotificationBell', () => {
             'POST /api/v1/notifications/a1/read': () =>
                 json(500, { code: 'TestBroken', message: 'Try later.' }),
         });
-        renderPage(() => <NotificationBell feed={feed().value} />);
+        renderPage(() => <Bell feed={feed().value} />);
         await openBell('Notifications (1 unread)');
 
         fireEvent.click(screen.getByText('Build done'));
@@ -269,7 +271,7 @@ describe('NotificationBell', () => {
             },
         });
 
-        renderPage(() => <NotificationBell feed={feed().value} />);
+        renderPage(() => <Bell feed={feed().value} />);
         await openBell('Notifications (1 unread)');
         fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
 
@@ -295,7 +297,7 @@ describe('NotificationBell', () => {
             },
         });
 
-        renderPage(() => <NotificationBell feed={feed().value} />);
+        renderPage(() => <Bell feed={feed().value} />);
         await openBell('Notifications (1 unread)');
         fireEvent.click(
             screen.getAllByRole('button', { name: 'Delete notification' })[0]
@@ -313,7 +315,7 @@ describe('NotificationBell', () => {
             ...signedIn,
             [INBOX]: () => json(200, { items: [item()], unread: 1 }),
         });
-        renderPage(() => <NotificationBell feed={feed().value} />);
+        renderPage(() => <Bell feed={feed().value} />);
         const bell = await screen.findByRole('button', {
             name: 'Notifications (1 unread)',
         });
@@ -355,7 +357,7 @@ describe('NotificationBell', () => {
                 ...signedIn,
                 [INBOX]: () => json(200, { items: [item()], unread: 1 }),
             });
-            renderPage(() => <NotificationBell feed={feed().value} />);
+            renderPage(() => <Bell feed={feed().value} />);
             const bell = await screen.findByRole('button', {
                 name: 'Notifications (1 unread)',
             });
@@ -380,13 +382,12 @@ describe('NotificationBell', () => {
             'GET /api/v1/auth/me': () => json(401),
             [INBOX]: () => json(200, { items: [], unread: 0 }),
         });
-        const { value, setStatus } = feed();
-        renderPage(() => <NotificationBell feed={value} />);
+        const { value, reconnect } = feed();
+        renderPage(() => <Bell feed={value} />);
         await waitFor(() =>
             expect(api.calls('GET /api/v1/auth/me')).toHaveLength(1)
         );
-        setStatus('reconnecting');
-        setStatus('open');
+        reconnect();
         await new Promise((r) => setTimeout(r, 20));
 
         expect(api.calls(INBOX)).toHaveLength(0);

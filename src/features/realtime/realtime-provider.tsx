@@ -25,6 +25,12 @@ interface RealtimeContextValue {
     intents: Accessor<string[]>;
     /** Calls handler for events of type ("*": all); returns the unsubscribe. */
     subscribe: (type: string, handler: RealtimeHandler) => () => void;
+    /**
+     * Calls handler each time the gateway is open again after a drop (not on
+     * the first connect): events sent meanwhile are lost, so what they keep
+     * current must be fetched again. Returns the unsubscribe.
+     */
+    onReconnect: (handler: () => void) => () => void;
 }
 
 const RealtimeContext = createContext<RealtimeContextValue>();
@@ -48,6 +54,9 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
     const [status, setStatus] = createSignal<RealtimeStatus>('idle');
     const [intents, setIntents] = createSignal<string[]>([]);
     const handlers = new Map<string, Set<RealtimeHandler>>();
+    const reconnectHandlers = new Set<() => void>();
+    // Opened once in this session: the next ack follows a drop.
+    let opened = false;
 
     let socket: WebSocket | undefined;
     let pingTimer: number | undefined;
@@ -121,6 +130,18 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
                     failures = 0;
                     setIntents(protocol.d?.intents ?? []);
                     setStatus('open');
+                    if (opened)
+                        reconnectHandlers.forEach((handler) => {
+                            try {
+                                handler();
+                            } catch (err) {
+                                console.error(
+                                    'Realtime reconnect handler failed:',
+                                    err
+                                );
+                            }
+                        });
+                    opened = true;
                     const interval =
                         (protocol.d?.heartbeatInterval ?? 45_000) / 2;
                     window.clearInterval(pingTimer);
@@ -199,8 +220,15 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
         return () => set.delete(handler);
     };
 
+    const onReconnect = (handler: () => void) => {
+        reconnectHandlers.add(handler);
+        return () => reconnectHandlers.delete(handler);
+    };
+
     return (
-        <RealtimeContext.Provider value={{ status, intents, subscribe }}>
+        <RealtimeContext.Provider
+            value={{ status, intents, subscribe, onReconnect }}
+        >
             {props.children}
         </RealtimeContext.Provider>
     );

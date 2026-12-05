@@ -15,8 +15,6 @@ import RealtimeNotices from '@features/realtime/RealtimeNotices';
 import { useRealtime } from '@features/realtime/realtime-provider';
 import NotificationBell from '@features/notifications/NotificationBell';
 import QuickNoteButton from '@features/notes/QuickNoteButton';
-import { followNoteEvents } from '@features/notes/note-events';
-import { followRunEvents } from '@features/packages/run-events';
 import { LinkButton } from '@shared/ui/Button';
 import {
     LOGIN_PATH,
@@ -28,7 +26,9 @@ import { useI18n } from '@shared/i18n/i18n-context';
 import MaintenanceScreen from '@features/maintenance/MaintenanceScreen';
 import ConsentBanner from '@features/consent/ConsentBanner';
 import ConsentSettings from '@features/consent/ConsentSettings';
+import { bindRealtimeRules } from '@shared/api/realtime-rules';
 import { useNav } from './nav-links';
+import { realtimeRules } from './realtime-rules';
 import Footer from './Footer';
 import PageErrorBoundary from './PageErrorBoundary';
 import PageLoading, { createPageLoading } from './PageLoading';
@@ -39,11 +39,9 @@ const Layout: Component<ParentProps> = (props) => {
     const realtime = useRealtime();
     const queryClient = useQueryClient();
     const { t } = useI18n();
-    // A note shared with the user shows up in an open list at once.
-    onCleanup(followNoteEvents(realtime, queryClient));
-    // A run started: merged on top of the open run lists; a run done:
-    // patched in place from the event.
-    onCleanup(followRunEvents(realtime, queryClient));
+    // The realtime events keep the session's cache current (runs, notes,
+    // the inbox); after a reconnect, what they follow is fetched again.
+    onCleanup(bindRealtimeRules(realtime, queryClient, realtimeRules));
     const location = useLocation();
 
     const loading = createPageLoading();

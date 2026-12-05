@@ -30,7 +30,7 @@ const helpers: Record<string, readonly string[]> = {
     '/src/features/packages/api/workflows.ts': ['workflowExportUrl'],
 };
 
-const Description = /^\w+(Keys|Query|InfiniteQuery|Mutation)$/;
+const Description = /^\w+(Keys|Query|InfiniteQuery|Mutation|Realtime)$/;
 
 // Every source file as text, this one left out (it names what it bans).
 const sources = import.meta.glob<string>(

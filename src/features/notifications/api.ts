@@ -5,6 +5,8 @@ import {
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
 import type { AppNotification, NotificationInbox } from '@shared/api/types';
+import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
+import { notificationOf } from './events';
 
 /** How many of the newest notifications the inbox holds. */
 const INBOX_SIZE = 50;
@@ -100,3 +102,28 @@ export const deleteNotificationMutation = (queryClient: QueryClient) =>
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
     });
+
+/**
+ * A new notification merged into the inbox from its event, with no request.
+ * Before the first load there is nothing to merge into (that load has it);
+ * one already there (the load and the event crossed) is not added twice. An
+ * event of an unknown shape fetches the inbox; so does a reconnect.
+ */
+export const notificationRealtime: RealtimeRules = {
+    events: {
+        'notification.created': realtimeRule({
+            parse: notificationOf,
+            apply: (n, queryClient) => {
+                const key = notificationKeys.inbox();
+                const before = queryClient.getQueryData<NotificationInbox>(key);
+                if (!before || before.items.some((i) => i.id === n.id)) return;
+                queryClient.setQueryData(key, withNotification(before, n));
+            },
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({
+                    queryKey: notificationKeys.inbox(),
+                }),
+        }),
+    },
+    keys: [notificationKeys.inbox()],
+};

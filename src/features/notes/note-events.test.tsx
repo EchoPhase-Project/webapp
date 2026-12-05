@@ -4,11 +4,10 @@ import { screen, waitFor } from '@solidjs/testing-library';
 import { sessionClient } from '@shared/api/session-provider';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage } from '@shared/testing/render-page';
-import {
-    followNoteEvents,
-    notificationKindOf,
-    type NoteEventFeed,
-} from './note-events';
+import { bindRealtimeRules } from '@shared/api/realtime-rules';
+import { fakeRealtimeFeed } from '@shared/testing/realtime-feed';
+import { noteRealtime } from './api';
+import { notificationKindOf } from './note-events';
 import NotesPage from './NotesPage';
 
 const note = (id: string, title: string) => ({
@@ -24,20 +23,7 @@ const note = (id: string, title: string) => ({
     updatedAt: '2026-10-25T10:00:00Z',
 });
 
-function feed() {
-    const handlers = new Map<string, (e: { [key: string]: unknown }) => void>();
-    const value: NoteEventFeed = {
-        subscribe: (type, handler) => {
-            handlers.set(type, handler);
-            return () => handlers.delete(type);
-        },
-    };
-    return {
-        value,
-        emit: (type: string, e: { [key: string]: unknown } = {}) =>
-            handlers.get(type)?.({ type, ...e }),
-    };
-}
+const feed = fakeRealtimeFeed;
 
 /** An open notes page whose server list grows with `share()`. */
 async function openList() {
@@ -49,7 +35,7 @@ async function openList() {
     renderPage(() => <NotesPage />);
     await screen.findByText('Groceries');
     const { value, emit } = feed();
-    followNoteEvents(value, sessionClient());
+    bindRealtimeRules(value, sessionClient(), [noteRealtime]);
     return {
         api,
         emit,
@@ -71,7 +57,7 @@ describe('notificationKindOf', () => {
     });
 });
 
-describe('followNoteEvents', () => {
+describe('noteRealtime', () => {
     afterEach(() => {
         sessionStorage.clear();
     });

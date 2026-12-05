@@ -6,6 +6,8 @@ import { sessionClient } from '@shared/api/session-provider';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage, withSession } from '@shared/testing/render-page';
 import { expectNoA11yViolations } from '@shared/testing/axe';
+import { fakeRealtimeFeed } from '@shared/testing/realtime-feed';
+import { bindRealtimeRules } from '@shared/api/realtime-rules';
 import type { CursorListData } from '@shared/api/paged-list';
 import type { BlockRun } from '@shared/api/types';
 import {
@@ -13,17 +15,12 @@ import {
     patchRunLists,
     refreshRunLists,
     runKeys,
+    runRealtime,
     type RunLive,
 } from '@features/packages/api/runs';
 import RunDialog from './components/RunDialog';
 import RunList from './components/RunList';
-import {
-    followRunEvents,
-    runBlockFailedOf,
-    runCompletedOf,
-    runProgressOf,
-    type RunEventFeed,
-} from './run-events';
+import { runBlockFailedOf, runCompletedOf, runProgressOf } from './run-events';
 
 const WORKFLOW_RUNS = 'GET /api/v1/workflows/w1/runs';
 const PACKAGE_RUNS = 'GET /api/v1/workflow-packages/p1/runs';
@@ -60,21 +57,7 @@ function server(pages: ReturnType<typeof run>[][]) {
     };
 }
 
-function feed() {
-    const handlers = new Map<string, (e: { [key: string]: unknown }) => void>();
-    const value: RunEventFeed = {
-        subscribe: (type, handler) => {
-            handlers.set(type, handler);
-            return () => handlers.delete(type);
-        },
-    };
-    return {
-        value,
-        handlers,
-        emit: (type: string, e: { [key: string]: unknown } = {}) =>
-            handlers.get(type)?.({ type, ...e }),
-    };
-}
+const feed = fakeRealtimeFeed;
 
 /** Requests of a route without a cursor: first pages. */
 const firstPages = (api: ReturnType<typeof fakeApi>, key: string) =>
@@ -162,12 +145,39 @@ describe('run events', () => {
         vi.restoreAllMocks();
     });
 
+    it('after a reconnect: the open list asked once, the live entries gone', async () => {
+        const api = fakeApi({
+            ...signedIn,
+            [WORKFLOW_RUNS]: server([[run('r1', { status: 'running' })]]),
+        });
+        const { value, reconnect } = feed();
+        renderPage(() => <RunList workflowId="w1" />);
+        const client = sessionClient();
+        bindRealtimeRules(value, client, [runRealtime]);
+        await screen.findByRole('button', { name: /running/ });
+        patchRunBlockFailed(client, {
+            runId: 'r1',
+            blockId: 2,
+            errorType: 'Boom',
+            message: 'failed',
+        });
+        expect(client.getQueryData(runKeys.live('r1'))).toBeDefined();
+        expect(firstPages(api, WORKFLOW_RUNS)).toBe(1);
+
+        reconnect();
+
+        expect(client.getQueryData(runKeys.live('r1'))).toBeUndefined();
+        await waitFor(() => expect(firstPages(api, WORKFLOW_RUNS)).toBe(2));
+        await new Promise((done) => setTimeout(done, 20));
+        expect(firstPages(api, WORKFLOW_RUNS)).toBe(2);
+    });
+
     it('started: one first-page request for an open run list, the new run on top', async () => {
         const pages = [[run('r2'), run('r1')], [run('r0')]];
         const api = fakeApi({ ...signedIn, [WORKFLOW_RUNS]: server(pages) });
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         fireEvent.click(
             await screen.findByRole('button', { name: 'Show older' })
         );
@@ -195,7 +205,7 @@ describe('run events', () => {
             </Show>
         ));
         const client = sessionClient();
-        followRunEvents(value, client);
+        bindRealtimeRules(value, client, [runRealtime]);
         await waitFor(() => expect(rows()).toHaveLength(1));
         show(false);
 
@@ -224,7 +234,7 @@ describe('run events', () => {
         });
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         for (const n of [3, 4]) {
             fireEvent.click(
                 await screen.findByRole('button', { name: 'Show older' })
@@ -265,7 +275,7 @@ describe('run events', () => {
         });
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         await waitFor(() => expect(rows()).toEqual(['running']));
 
         emit('block_run.completed', { run: { runId: 'r5', state: 'failed' } });
@@ -273,8 +283,7 @@ describe('run events', () => {
         await waitFor(() => expect(firstPages(api, WORKFLOW_RUNS)).toBe(2));
         expect(rows()).toEqual(['running']);
         expect(warn).toHaveBeenCalledWith(
-            expect.stringContaining('block_run.completed'),
-            'block_run.completed'
+            expect.stringContaining('block_run.completed')
         );
     });
 
@@ -336,7 +345,7 @@ describe('run events', () => {
                 />
             </>
         ));
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         await waitFor(() => expect(rows()).toHaveLength(2));
 
         fireEvent.click(screen.getByRole('button', { name: 'Run' }));
@@ -374,7 +383,7 @@ describe('run events', () => {
         });
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         await waitFor(() => expect(rows()).toEqual(['queued']));
         const lists = api.calls(WORKFLOW_RUNS).length;
 
@@ -411,7 +420,7 @@ describe('run events', () => {
         });
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         const button = await screen.findByRole('button', { name: /running/ });
         button.focus();
         const row = button.closest('li');
@@ -438,7 +447,7 @@ describe('run events', () => {
         });
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         await waitFor(() => expect(rows()).toEqual(['queued']));
 
         emit('block_run.block_failed', failure('r5'));
@@ -453,7 +462,7 @@ describe('run events', () => {
         fakeApi({ ...signedIn, [WORKFLOW_RUNS]: server(pages) });
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
-        followRunEvents(value, sessionClient());
+        bindRealtimeRules(value, sessionClient(), [runRealtime]);
         await waitFor(() => expect(rows()).toEqual(['running']));
         emit('block_run.block_failed', failure('r5', 1));
         emit('block_run.block_failed', failure('r5', 2));
@@ -475,7 +484,7 @@ describe('run events', () => {
         const { value, emit } = feed();
         renderPage(() => <RunList workflowId="w1" />);
         const client = sessionClient();
-        followRunEvents(value, client);
+        bindRealtimeRules(value, client, [runRealtime]);
         await waitFor(() => expect(rows()).toEqual(['running']));
         emit('block_run.progress', step('r5', 9, 1, 'If'));
         await waitFor(() =>
@@ -515,7 +524,7 @@ describe('the live entry of a run', () => {
         withSession(() => null);
         const client = sessionClient();
         const { value, emit, handlers } = feed();
-        const stop = followRunEvents(value, client);
+        const stop = bindRealtimeRules(value, client, [runRealtime]);
         expect(handlers.size).toBe(4);
 
         emit('block_run.progress', { run: { runId: 'r5', step: 3 } });

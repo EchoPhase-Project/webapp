@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { onCleanup } from 'solid-js';
 import { waitFor } from '@solidjs/testing-library';
 import { authKeys } from '@shared/api/auth';
 import { endSession, sessionClient } from '@shared/api/session-provider';
@@ -219,5 +220,35 @@ describe('RealtimeProvider', () => {
         expect(otherTab.received).toEqual([{ type: 'signed-out' }]);
         await new Promise((done) => setTimeout(done, 10));
         expect(FakeSocket.made).toHaveLength(1);
+    });
+
+    it('says "reconnected" on each ack after a drop, not on the first one', async () => {
+        fakeApi(signedIn);
+        let reconnects = 0;
+        const Probe = () => {
+            const { onReconnect } = useRealtime();
+            const stop = onReconnect(() => reconnects++);
+            onCleanup(stop);
+            return null;
+        };
+        renderPage(() => (
+            <RealtimeProvider>
+                <Probe />
+            </RealtimeProvider>
+        ));
+        await waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+        FakeSocket.made[0].open();
+        FakeSocket.made[0].deliver({ op: Op.HandshakeAck, d: {} });
+        expect(reconnects).toBe(0);
+        const retries = catchRetry();
+
+        FakeSocket.made[0].drop();
+        void retries[0]();
+        await waitFor(() => expect(FakeSocket.made).toHaveLength(2));
+        FakeSocket.made[1].open();
+        expect(reconnects).toBe(0);
+        FakeSocket.made[1].deliver({ op: Op.HandshakeAck, d: {} });
+
+        expect(reconnects).toBe(1);
     });
 });

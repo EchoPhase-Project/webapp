@@ -20,6 +20,12 @@ import {
     type CursorListOptions,
     type Page,
 } from '@shared/api/paged-list';
+import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
+import {
+    runBlockFailedOf,
+    runCompletedOf,
+    runProgressOf,
+} from '@features/packages/run-events';
 
 // Runs: of one workflow, or of all a package's workflows, newest first; and
 // one run's result.
@@ -300,3 +306,37 @@ export function patchRunLists(queryClient: QueryClient, done: RunCompleted) {
         exact: true,
     });
 }
+
+/**
+ * The run events and the cache they keep current: a new run merged on top
+ * of the open lists (one request each); a step or a failed block of a
+ * running run, and a run done, patched from their events (none). Progress is
+ * only a preview: an event of another shape is dropped, not fetched for.
+ * After a reconnect the lists and an open run's details are fetched again,
+ * and the live entries go: the runs they followed may be done by now, and a
+ * run still busy gets a new one from its next step.
+ */
+export const runRealtime: RealtimeRules = {
+    events: {
+        'block_run.started': realtimeRule({
+            parse: () => true,
+            apply: (_, queryClient) => void refreshRunLists(queryClient),
+        }),
+        'block_run.completed': realtimeRule({
+            parse: runCompletedOf,
+            apply: (done, queryClient) => patchRunLists(queryClient, done),
+            fallback: (queryClient) => void refreshRunLists(queryClient),
+        }),
+        'block_run.progress': realtimeRule({
+            parse: runProgressOf,
+            apply: (p, queryClient) => patchRunProgress(queryClient, p),
+        }),
+        'block_run.block_failed': realtimeRule({
+            parse: runBlockFailedOf,
+            apply: (f, queryClient) => patchRunBlockFailed(queryClient, f),
+        }),
+    },
+    keys: [runKeys.all],
+    resync: (queryClient) =>
+        queryClient.removeQueries({ queryKey: [...runKeys.all, 'live'] }),
+};
