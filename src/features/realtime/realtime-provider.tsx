@@ -26,9 +26,10 @@ interface RealtimeContextValue {
     /** Calls handler for events of type ("*": all); returns the unsubscribe. */
     subscribe: (type: string, handler: RealtimeHandler) => () => void;
     /**
-     * Calls handler each time the gateway is open again after a drop (not on
-     * the first connect): events sent meanwhile are lost, so what they keep
-     * current must be fetched again. Returns the unsubscribe.
+     * Calls handler when the gateway is open again after a drop (not on the
+     * first connect) and the events sent meanwhile were not replayed: the
+     * server answered resync, or keeps no event log. What they keep current
+     * must be fetched again. Returns the unsubscribe.
      */
     onReconnect: (handler: () => void) => () => void;
 }
@@ -36,6 +37,8 @@ interface RealtimeContextValue {
 const RealtimeContext = createContext<RealtimeContextValue>();
 
 const MaxBackoffMs = 30_000;
+/** Ids of recent events kept to drop a replayed one already handled. */
+const SeenIds = 500;
 
 /**
  * The realtime gateway for the signed-in user: one WebSocket to /api/v1/gateway,
@@ -44,6 +47,12 @@ const MaxBackoffMs = 30_000;
  * drop, first asking /auth/me so an expired access token gets refreshed (or
  * a finished session ends the loop). Lives in the session's tree: a new
  * session (sign-in, sign-out) unmounts it, which closes the socket.
+ *
+ * A reconnect sends the id of the last event handled; the server replays
+ * what came after it (op Replay) before live events. Replayed events start a
+ * little early: one already handled is dropped by its id. When the server
+ * cannot replay (too far behind, or it keeps no log), `onReconnect` handlers
+ * refresh what the events keep current.
  */
 export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
     props
@@ -57,6 +66,9 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
     const reconnectHandlers = new Set<() => void>();
     // Opened once in this session: the next ack follows a drop.
     let opened = false;
+    // The last event handled (or the ack's cursor before any): sent on a reconnect.
+    let lastEventId: string | undefined;
+    const seen = new Set<string>();
 
     let socket: WebSocket | undefined;
     let pingTimer: number | undefined;
@@ -76,6 +88,18 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
                     console.error('Realtime handler failed:', err);
                 }
             });
+    };
+
+    // An event with an id is handled once: a replay overlaps what came live.
+    const receive = (event: RealtimeEvent) => {
+        if (typeof event.id === 'string') {
+            if (seen.has(event.id)) return;
+            seen.add(event.id);
+            if (seen.size > SeenIds)
+                seen.delete(seen.values().next().value as string);
+            lastEventId = event.id;
+        }
+        dispatch(event);
     };
 
     const send = (message: ProtocolMessage) => {
@@ -113,7 +137,13 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
         socket = ws;
 
         ws.onopen = () =>
-            send({ op: Op.Handshake, d: { intents: initialIntents } });
+            send({
+                op: Op.Handshake,
+                d: {
+                    intents: initialIntents,
+                    ...(lastEventId ? { lastEventId } : {}),
+                },
+            });
 
         ws.onmessage = (message) => {
             let data: ProtocolMessage | RealtimeEvent;
@@ -130,7 +160,14 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
                     failures = 0;
                     setIntents(protocol.d?.intents ?? []);
                     setStatus('open');
-                    if (opened)
+                    const cursor = protocol.d?.cursor ?? undefined;
+                    const resync = protocol.d?.resync === true;
+                    // No id yet, or the old one is no use: go on from here.
+                    if (cursor && (!lastEventId || resync))
+                        lastEventId = cursor;
+                    // Missed events not replayed (too far behind, or no log
+                    // on the server): what they keep current is fetched again.
+                    if (opened && (resync || !cursor))
                         reconnectHandlers.forEach((handler) => {
                             try {
                                 handler();
@@ -149,6 +186,14 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
                         () => send({ op: Op.Ping }),
                         interval
                     );
+                } else if (protocol.op === Op.Replay) {
+                    for (const event of protocol.d?.events ?? [])
+                        if (
+                            typeof event === 'object' &&
+                            event !== null &&
+                            typeof (event as RealtimeEvent).type === 'string'
+                        )
+                            receive(event as RealtimeEvent);
                 } else if (protocol.op === Op.Error) {
                     console.warn(
                         'Realtime gateway error:',
@@ -159,7 +204,7 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
             }
 
             const event = data;
-            if (typeof event.type === 'string') dispatch(event);
+            if (typeof event.type === 'string') receive(event);
         };
 
         ws.onclose = () => {

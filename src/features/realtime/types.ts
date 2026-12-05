@@ -9,6 +9,7 @@ export const Op = {
     Adjust: 6,
     AdjustAck: 7,
     Error: 9,
+    Replay: 10,
 } as const;
 
 export type RealtimeStatus = 'idle' | 'connecting' | 'open' | 'reconnecting';
@@ -28,5 +29,13 @@ export interface ProtocolMessage {
         intents?: string[];
         code?: number;
         message?: string;
+        /** Ack: the missed events cannot be replayed; refresh what is held. */
+        resync?: boolean;
+        /** Ack: where the client stands, as an event id; absent: no event log. */
+        cursor?: string | null;
+        /** Replay: the missed events, oldest first. */
+        events?: unknown[];
+        /** Handshake: the id of the last event handled, to replay what came after. */
+        lastEventId?: string;
     };
 }

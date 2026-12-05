@@ -251,4 +251,99 @@ describe('RealtimeProvider', () => {
 
         expect(reconnects).toBe(1);
     });
+
+    describe('resume', () => {
+        /** The provider with a probe that records events and reconnect calls. */
+        async function connected() {
+            fakeApi(signedIn);
+            const seen: string[] = [];
+            let reconnects = 0;
+            const Probe = () => {
+                const { onReconnect } = useRealtime();
+                useRealtimeEvent('*', (e) => seen.push(e.type));
+                onCleanup(onReconnect(() => reconnects++));
+                return null;
+            };
+            renderPage(() => (
+                <RealtimeProvider>
+                    <Probe />
+                </RealtimeProvider>
+            ));
+            await waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+            FakeSocket.made[0].open();
+            const retries = catchRetry();
+            const reconnect = async () => {
+                const i = FakeSocket.made.length;
+                FakeSocket.made[i - 1].drop();
+                void retries[retries.length - 1]();
+                await waitFor(() =>
+                    expect(FakeSocket.made).toHaveLength(i + 1)
+                );
+                FakeSocket.made[i].open();
+                return FakeSocket.made[i];
+            };
+            return { seen, reconnects: () => reconnects, reconnect };
+        }
+
+        const handshake = (socket: FakeSocket) =>
+            socket.sent.find(
+                (m): m is { op: number; d: { lastEventId?: string } } =>
+                    (m as { op: number }).op === Op.Handshake
+            )?.d;
+
+        it('sends the last event id, takes the replay, drops one it had, and refetches nothing', async () => {
+            const { seen, reconnects, reconnect } = await connected();
+            const first = FakeSocket.made[0];
+            first.deliver({ op: Op.HandshakeAck, d: { cursor: 'c0' } });
+            first.deliver({ type: 'a', id: 'e1' });
+
+            const socket = await reconnect();
+            expect(handshake(socket)?.lastEventId).toBe('e1');
+            socket.deliver({ op: Op.HandshakeAck, d: { cursor: 'c1' } });
+            socket.deliver({
+                op: Op.Replay,
+                d: {
+                    events: [
+                        { type: 'a', id: 'e1' },
+                        { type: 'b', id: 'e2' },
+                    ],
+                },
+            });
+            socket.deliver({ type: 'c', id: 'e3' });
+
+            expect(seen).toEqual(['a', 'b', 'c']);
+            expect(reconnects()).toBe(0);
+        });
+
+        it("with no event yet, resumes from the ack's cursor", async () => {
+            const { reconnect } = await connected();
+            FakeSocket.made[0].deliver({
+                op: Op.HandshakeAck,
+                d: { cursor: 'c0' },
+            });
+
+            const socket = await reconnect();
+
+            expect(handshake(socket)?.lastEventId).toBe('c0');
+        });
+
+        it('on resync, refetches, and goes on from the new cursor', async () => {
+            const { reconnects, reconnect } = await connected();
+            FakeSocket.made[0].deliver({
+                op: Op.HandshakeAck,
+                d: { cursor: 'c0' },
+            });
+            FakeSocket.made[0].deliver({ type: 'a', id: 'e1' });
+
+            const second = await reconnect();
+            second.deliver({
+                op: Op.HandshakeAck,
+                d: { cursor: 'c1', resync: true },
+            });
+            expect(reconnects()).toBe(1);
+
+            const third = await reconnect();
+            expect(handshake(third)?.lastEventId).toBe('c1');
+        });
+    });
 });
