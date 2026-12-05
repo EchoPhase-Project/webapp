@@ -13,6 +13,7 @@ import {
     IconPencil,
     IconTrash,
 } from '@shared/ui/icons';
+import CopyValue from '@shared/ui/CopyValue';
 import { DevGrid, DevLog, DevSample, DevSection } from './DevKit';
 
 const textVariants = [
@@ -140,6 +141,49 @@ export default function ButtonsPage() {
                                 <IconCopy /> Copy
                             </Button>
                         </div>
+                    </DevSample>
+                </DevGrid>
+            </DevSection>
+
+            <DevSection
+                title="CopyValue"
+                note="A value to copy and its button: an id, an address, a secret. After a copy the button shows a check for two seconds and the live region says Copied, never the value; the button keeps its name. Without a clipboard the value is selected and the region says how to copy it. A long value breaks anywhere, or ends with an ellipsis in a cell that does not wrap."
+            >
+                <DevGrid>
+                    <DevSample title="An id">
+                        <CopyValue
+                            value="0193d4c2-7a1e-7c3b-9f00-2b6e5c8d4a11"
+                            label="Copy the client ID"
+                        />
+                    </DevSample>
+                    <DevSample title="A long address">
+                        <CopyValue
+                            value="https://echophase.example/api/v1/hooks/0193d4c2-7a1e-7c3b-9f00-2b6e5c8d4a11/3"
+                            label="Copy the address"
+                        />
+                    </DevSample>
+                    <DevSample title="masked">
+                        <CopyValue
+                            value="whsec-0193d4c27a1e7c3b"
+                            masked
+                            label="Copy the secret"
+                            showLabel="Show the secret"
+                            hideLabel="Hide the secret"
+                        />
+                    </DevSample>
+                    <DevSample title="In a cell that does not wrap">
+                        <span
+                            style={{
+                                display: 'block',
+                                width: '10rem',
+                                'white-space': 'nowrap',
+                            }}
+                        >
+                            <CopyValue
+                                value="0193d4c2-7a1e-7c3b-9f00-2b6e5c8d4a11"
+                                label="Copy the client ID"
+                            />
+                        </span>
                     </DevSample>
                 </DevGrid>
             </DevSection>

@@ -1,8 +1,8 @@
 import { createSignal, Show } from 'solid-js';
-import { IconCopy, IconEye, IconEyeOff, IconPencil } from '@shared/ui/icons';
+import { IconPencil } from '@shared/ui/icons';
 import type { Workflow } from '@shared/api/types';
 import { useLocalizer } from '@shared/i18n/i18n-context';
-import { createClipboard } from '@shared/lib/clipboard';
+import CopyValue from '@shared/ui/CopyValue';
 import Button from '@shared/ui/Button';
 import Checkbox from '@shared/ui/forms/Checkbox';
 import ConfirmDialog from '@shared/ui/ConfirmDialog';
@@ -43,8 +43,8 @@ function respondLabel(
  */
 export default function WebhookTable(props: { workflow: Workflow }) {
     const t = useLocalizer('workflows');
-    const [shown, setShown] = createSignal<number | null>(null);
-    const { copied, copy } = createClipboard();
+    // The hook whose secret was just replaced: its new secret shows at once.
+    const [fresh, setFresh] = createSignal<number | null>(null);
     const { editing, setEditing, deletion } = useProgramSave<Webhook>(
         () => props.workflow
     );
@@ -82,99 +82,20 @@ export default function WebhookTable(props: { workflow: Workflow }) {
                 render={({ item: hook }) => (
                     <Row>
                         <Cell label={column().address}>
-                            <span class="workflow-cell-line">
-                                <code class="workflow-code">{url(hook)}</code>
-                                <Button
-                                    variant="icon"
-                                    aria-label={t(
-                                        'overview.copy',
-                                        'Copy the address'
-                                    )}
-                                    title={t(
-                                        'overview.copy',
-                                        'Copy the address'
-                                    )}
-                                    onClick={() =>
-                                        void copy(
-                                            url(hook),
-                                            `url${hook.blockId}`
-                                        )
-                                    }
-                                >
-                                    <IconCopy />
-                                </Button>
-                            </span>
+                            <CopyValue
+                                value={url(hook)}
+                                label={t('overview.copy', 'Copy the address')}
+                            />
                         </Cell>
                         <Cell label={column().secret}>
-                            <span class="workflow-cell-line">
-                                <code
-                                    class="workflow-code"
-                                    classList={{
-                                        'workflow-code--hidden':
-                                            shown() !== hook.blockId,
-                                    }}
-                                >
-                                    {shown() === hook.blockId
-                                        ? secret(hook)
-                                        : '•'.repeat(12)}
-                                </code>
-                                <Button
-                                    variant="icon"
-                                    aria-pressed={shown() === hook.blockId}
-                                    aria-label={
-                                        shown() === hook.blockId
-                                            ? t(
-                                                  'webhook.hide',
-                                                  'Hide the secret'
-                                              )
-                                            : t(
-                                                  'webhook.show',
-                                                  'Show the secret'
-                                              )
-                                    }
-                                    title={
-                                        shown() === hook.blockId
-                                            ? t(
-                                                  'webhook.hide',
-                                                  'Hide the secret'
-                                              )
-                                            : t(
-                                                  'webhook.show',
-                                                  'Show the secret'
-                                              )
-                                    }
-                                    onClick={() =>
-                                        setShown((s) =>
-                                            s === hook.blockId
-                                                ? null
-                                                : hook.blockId
-                                        )
-                                    }
-                                >
-                                    <Show
-                                        when={shown() === hook.blockId}
-                                        fallback={<IconEye />}
-                                    >
-                                        <IconEyeOff />
-                                    </Show>
-                                </Button>
-                                <Button
-                                    variant="icon"
-                                    aria-label={t(
-                                        'webhook.copy',
-                                        'Copy the secret'
-                                    )}
-                                    title={t('webhook.copy', 'Copy the secret')}
-                                    onClick={() =>
-                                        void copy(
-                                            secret(hook),
-                                            `secret${hook.blockId}`
-                                        )
-                                    }
-                                >
-                                    <IconCopy />
-                                </Button>
-                            </span>
+                            <CopyValue
+                                value={secret(hook)}
+                                masked
+                                label={t('webhook.copy', 'Copy the secret')}
+                                showLabel={t('webhook.show', 'Show the secret')}
+                                hideLabel={t('webhook.hide', 'Hide the secret')}
+                                revealed={fresh() === hook.blockId}
+                            />
                         </Cell>
                         <Cell label={column().respond}>
                             {respondText(hook.respond)}
@@ -212,10 +133,6 @@ export default function WebhookTable(props: { workflow: Workflow }) {
                     </Row>
                 )}
             />
-            {/* Always there: a live region that comes with its message is not announced. */}
-            <span class="muted" role="status">
-                {copied() ? t('ui.copied', 'Copied') : ''}
-            </span>
 
             <Modal
                 open={!!editing()}
@@ -228,7 +145,7 @@ export default function WebhookTable(props: { workflow: Workflow }) {
                             workflow={props.workflow}
                             hook={hook()}
                             onSaved={(replaced) => {
-                                if (replaced) setShown(hook().blockId);
+                                if (replaced) setFresh(hook().blockId);
                                 setEditing(null);
                             }}
                         />

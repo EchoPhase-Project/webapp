@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@solidjs/testing-library';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { pageSection } from '@shared/nav/page-section';
@@ -164,6 +164,43 @@ describe('WorkflowDetails', () => {
             after.closest('[aria-live], [role="status"], [role="alert"]')
         ).toBeNull();
         await expectNoA11yViolations();
+    });
+
+    it('copies a webhook address and its hidden secret, each said once', async () => {
+        const writeText = vi.fn(() => Promise.resolve());
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText },
+        });
+        fakeApi(routes({}));
+        renderPage(() => (
+            <WorkflowDetails id="w1" packageId="p1" tab="webhooks" />
+        ));
+        const copied = () =>
+            screen
+                .getAllByRole('status')
+                .filter((r) => r.textContent === 'Copied');
+
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'Copy the address' })
+        );
+        await waitFor(() =>
+            expect(writeText).toHaveBeenCalledWith(
+                `${location.origin}/api/v1/hooks/w1/1`
+            )
+        );
+        await waitFor(() => expect(copied()).toHaveLength(1));
+
+        // The secret stays hidden; the copy is the real secret all the same.
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Copy the secret' })
+        );
+        await waitFor(() =>
+            expect(writeText).toHaveBeenCalledWith('a-secret-of-sixteen')
+        );
+        expect(screen.queryByText('a-secret-of-sixteen')).toBeNull();
+        await waitFor(() => expect(copied()).toHaveLength(2));
+        Reflect.deleteProperty(navigator, 'clipboard');
     });
 
     it('shows a failed webhook edit in its dialog, which stays open', async () => {

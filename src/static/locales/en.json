@@ -191,6 +191,9 @@
     "pages": "Pages",
     "page": "Page {page}",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "show": "Show",
+    "hide": "Hide",
+    "copy_by_hand": "Selected: copy it with Ctrl+C or ⌘C."
   }
 }

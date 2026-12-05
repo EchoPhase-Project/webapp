@@ -85,11 +85,6 @@
   padding-bottom: 6px;
 }
 
-.workflow-code--hidden {
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-}
-
 .workflow-run-name {
   font-weight: 600;
 }
@@ -280,23 +275,6 @@
 
   th:last-child {
     width: 7rem;
-  }
-}
-
-.workflow-cell-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  min-width: 0;
-
-  .workflow-code {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .btn {
-    flex: none;
   }
 }
 

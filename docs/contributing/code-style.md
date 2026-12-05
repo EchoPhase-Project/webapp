@@ -32,7 +32,8 @@ shared helpers.
       outside and on Escape. Use it only for a panel that `Popover` does not
       close, for example the list of `Combobox`.
     - `createClipboard()`: a copy button with a "Copied" state
-      (`ui.copied`).
+      (`ui.copied`). For a value shown with its copy button, use the
+      component `CopyValue`.
     - `matchOptions(options, query, fields)` (`text-match.ts`): the options
       that agree with a typed text, also if the text has small errors.
 - Put a developer aid (a page, a panel, or details for a developer) behind

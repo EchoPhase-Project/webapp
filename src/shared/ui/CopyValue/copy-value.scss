@@ -1,0 +1,28 @@
+// A value and its buttons on one line. The value never runs under its
+// buttons: where the container does not wrap (a table cell) it ends with an
+// ellipsis; elsewhere it breaks anywhere.
+.copy-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+
+  .btn {
+    flex: none;
+  }
+}
+
+.copy-value-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.copy-value-text--masked {
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}

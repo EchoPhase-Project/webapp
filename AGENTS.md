@@ -215,8 +215,8 @@ The full rules are in [ui.md](docs/contributing/ui.md),
   MarkdownEditor, Select, Checkbox, RadioGroup, Listbox, Combobox, Modal,
   ConfirmDialog, Popover, Card, SettingsCard, ShareList, RemoveButton,
   BackLink, Table, Masonry, EmptyState, PageHeader, Switch, LoadError,
-  QueryState, Paginated, InlineList, CardGrid, SkeletonScope, SkeletonText, SkeletonBlock,
-  PageSkeleton.
+  QueryState, Paginated, InlineList, CopyValue, CardGrid, SkeletonScope,
+  SkeletonText, SkeletonBlock, PageSkeleton.
 - If you add a shared component, show it on a page in `src/dev/`. If you
   make a new page, add one entry for it to the list in `src/dev/routes.ts`.
 - A non-modal panel (a menu, a list, a notifications panel) opens with
@@ -278,10 +278,12 @@ The full rules are in [ui.md](docs/contributing/ui.md),
 - Import each icon from `@shared/ui/icons`. Only `icons.ts` imports an icon
   library. ESLint enforces this rule.
 - To show an API time, use `useDateFormat()` from `@shared/lib/date-format`.
-- Before you write a debounce, a click-outside close, or a copy button, use
-  the helper in `src/shared/lib`: `createDebounced`, `createDismiss`,
-  `createClipboard`. If a `Popover` can close the panel, do not use
-  `createDismiss`.
+- To show a value with a copy button (an id, an address, a secret), use
+  `CopyValue`. For a secret, add `masked`.
+- Before you write a debounce, a click-outside close, or another copy
+  button, use the helper in `src/shared/lib`: `createDebounced`,
+  `createDismiss`, `createClipboard`. If a `Popover` can close the panel,
+  do not use `createDismiss`.
 - Each page starts with `PageHeader`.
 - A brand page (About) starts with `PageHeader hero`. Do not make a hero
   of your own. Use `hero` only where `.patterned` is allowed.
