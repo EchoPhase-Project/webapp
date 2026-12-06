@@ -173,6 +173,8 @@
     },
     "respond_title": "Answer",
     "secret": "Secret",
-    "show": "Show the secret"
+    "show": "Show the secret",
+    "delivery": "Delivery ID header",
+    "delivery_bad": "A header name: up to 64 letters, digits, \"-\" or \"_\"."
   }
 }

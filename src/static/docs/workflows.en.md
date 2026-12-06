@@ -13,6 +13,9 @@ A workflow's triggers start runs only while **Run on triggers** is on. Running i
     - _Immediately_: 202 at once, with the run's id;
     - _OnFinish_: it waits for the run and gets its last block's output (500 if it fails);
     - _ByBlock_: it waits for a RespondToWebhook block and gets what it sends.
+
+    Senders deliver again when an answer is late. **Delivery ID header** names the header with the sender's id for each delivery: `Idempotency-Key` by default, `X-GitHub-Delivery` for GitHub, `webhook-id` for Standard Webhooks. A delivery sent again with the same id gets the first answer (with the header `Idempotent-Replayed: true`) and starts no run.
+
 - **ScheduleTrigger**: a cron schedule (five fields) in the workflow's time zone, or yours.
 - **Discord events**: an event of a Discord connection of yours.
 - **ErrorTrigger**: in the package's error workflow, when an automatic run of the package fails.

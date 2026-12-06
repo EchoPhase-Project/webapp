@@ -166,6 +166,45 @@ describe('WorkflowDetails', () => {
         await expectNoA11yViolations();
     });
 
+    it('saves the delivery ID header of a webhook, and refuses one that is no header name', async () => {
+        const api = fakeApi(
+            routes({
+                'PUT /api/v1/workflows/w1': () =>
+                    json(200, workflow({ version: 4 })),
+            })
+        );
+        renderPage(() => (
+            <WorkflowDetails id="w1" packageId="p1" tab="webhooks" />
+        ));
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'Edit the webhook' })
+        );
+        const header = await screen.findByLabelText('Delivery ID header');
+        expect((header as HTMLInputElement).value).toBe('Idempotency-Key');
+
+        fireEvent.input(header, { target: { value: 'Bad Header' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(
+            (await screen.findAllByText(/A header name: up to 64/)).length
+        ).toBeGreaterThan(0);
+        expect(api.calls('PUT /api/v1/workflows/w1')).toHaveLength(0);
+
+        fireEvent.input(header, { target: { value: 'X-GitHub-Delivery' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() =>
+            expect(api.calls('PUT /api/v1/workflows/w1')).toHaveLength(1)
+        );
+        const body = (await api
+            .calls('PUT /api/v1/workflows/w1')[0]
+            .json()) as {
+            program: { blocks: { params: { deliveryIdHeader?: string } }[] };
+        };
+        expect(body.program.blocks[0].params.deliveryIdHeader).toBe(
+            'X-GitHub-Delivery'
+        );
+        await expectNoA11yViolations();
+    });
+
     it('copies a webhook address and its hidden secret, each said once', async () => {
         const writeText = vi.fn(() => Promise.resolve());
         Object.defineProperty(navigator, 'clipboard', {

@@ -7,6 +7,7 @@ import Button from '@shared/ui/Button';
 import Checkbox from '@shared/ui/forms/Checkbox';
 import ConfirmDialog from '@shared/ui/ConfirmDialog';
 import ErrorSummary from '@shared/ui/forms/ErrorSummary';
+import Field from '@shared/ui/forms/Field';
 import Modal from '@shared/ui/Modal';
 import RadioGroup from '@shared/ui/forms/RadioGroup';
 import { createForm } from '@shared/ui/forms/form';
@@ -192,21 +193,48 @@ export default function WebhookTable(props: { workflow: Workflow }) {
     );
 }
 
-/** One webhook's answer and secret; it saves the program and shows its errors. */
+/** The header a webhook reads the sender's delivery id from, by default. */
+const DELIVERY_HEADER = 'Idempotency-Key';
+
+/**
+ * One webhook's answer, delivery-id header and secret; it saves the program
+ * and shows its errors.
+ */
 function WebhookForm(props: {
     workflow: Workflow;
     hook: Webhook;
     onSaved: (replaced: boolean) => void;
 }) {
     const t = useLocalizer('workflows');
+    const header = () => {
+        const value = paramsOf(
+            props.workflow.program,
+            props.hook.blockId
+        ).deliveryIdHeader;
+        return typeof value === 'string' && value ? value : DELIVERY_HEADER;
+    };
     const form = createForm({
         id: 'webhook',
-        initial: () => ({ respond: props.hook.respond, replace: false }),
+        initial: () => ({
+            respond: props.hook.respond,
+            deliveryIdHeader: header(),
+            replace: false,
+        }),
+        check: ({ deliveryIdHeader }) =>
+            !/^[A-Za-z0-9_-]{1,64}$/.test(deliveryIdHeader.trim()) && {
+                deliveryIdHeader: t(
+                    'webhook.delivery_bad',
+                    'A header name: up to 64 letters, digits, "-" or "_".'
+                ),
+            },
     });
     const updating = form.mutation(updateWorkflowMutation);
-    const save = form.onSubmit(({ respond, replace }) => {
+    const save = form.onSubmit(({ respond, deliveryIdHeader, replace }) => {
         const blockId = props.hook.blockId;
-        let program = setParams(props.workflow.program, blockId, { respond });
+        let program = setParams(props.workflow.program, blockId, {
+            respond,
+            deliveryIdHeader: deliveryIdHeader.trim(),
+        });
         if (replace)
             program = setParams(program, blockId, { secret: newSecret() });
         return updating.run(
@@ -227,6 +255,10 @@ function WebhookForm(props: {
                     label: respondLabel(t, option),
                     description: t(`webhook.respond.${option}`, option),
                 }))}
+            />
+            <Field
+                {...form.input('deliveryIdHeader')}
+                label={t('webhook.delivery', 'Delivery ID header')}
             />
             <Checkbox
                 {...form.toggle('replace')}
