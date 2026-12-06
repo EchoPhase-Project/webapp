@@ -17,7 +17,7 @@ const helpers: Record<string, readonly string[]> = {
     // The download address of a file (no request: an <a href>).
     '/src/features/files/api.ts': ['contentUrl'],
     // The bell merges realtime events into the inbox page.
-    '/src/features/notifications/api.ts': ['withNotification'],
+    '/src/features/notifications/api.ts': ['withNotification', 'unreadOf'],
     // The run lists, as realtime events and a new run change them.
     '/src/features/packages/api/runs.ts': [
         'runId',

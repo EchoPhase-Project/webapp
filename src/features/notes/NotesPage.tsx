@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import { useSearchParams } from '@solidjs/router';
-import { useQuery, useQueryClient } from '@tanstack/solid-query';
+import { useQueryClient } from '@tanstack/solid-query';
 import { IconPlus, IconSearch } from '@shared/ui/icons';
 import { usePageMeta } from '@shared/meta/page-meta';
 import type { Note } from '@shared/api/types';
@@ -10,8 +10,9 @@ import CardGrid from '@shared/ui/CardGrid';
 import Button from '@shared/ui/Button';
 import Field from '@shared/ui/forms/Field';
 import PageHeader from '@shared/ui/PageHeader';
-import QueryState from '@shared/ui/QueryState';
-import { noteQuery, notesQuery } from './api';
+import { createPagedList } from '@shared/api/paged-list';
+import Paginated from '@shared/ui/Paginated';
+import { noteQuery, notesInfiniteQuery } from './api';
 import NoteCard from './components/NoteCard';
 import NoteEditorModal from './components/NoteEditorModal';
 import './notes.scss';
@@ -37,8 +38,9 @@ export default function NotesPage() {
     };
 
     // The list follows the cache: a save, a delete or a note shared with
-    // the user (an event) asks it again.
-    const notes = useQuery(() => notesQuery(search()));
+    // the user (an event) asks it again. A page at a time; the next comes
+    // as the end of the cards comes in view.
+    const notes = createPagedList(() => notesInfiniteQuery(search()));
 
     // What the dialog shows: null closed, undefined a new note.
     const [editing, setEditing] = createSignal<Note | null | undefined>(null);
@@ -86,8 +88,9 @@ export default function NotesPage() {
                 />
             </div>
 
-            <QueryState
-                query={notes}
+            <Paginated
+                list={notes}
+                auto
                 empty={
                     search()
                         ? t('none_found', 'No notes match.')
@@ -113,7 +116,7 @@ export default function NotesPage() {
                         </For>
                     </CardGrid>
                 )}
-            </QueryState>
+            </Paginated>
 
             <NoteEditorModal
                 open={editing() !== null}

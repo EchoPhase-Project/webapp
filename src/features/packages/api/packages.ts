@@ -53,14 +53,23 @@ export const packageQuery = (id: string) =>
             ),
     });
 
-/** The caller's packages, then those shared with them. */
-export const myPackagesQuery = () =>
-    queryOptions({
+/**
+ * The caller's packages, then those shared with them, the latest change
+ * first, a page at a time.
+ */
+export const myPackagesInfiniteQuery = () =>
+    infiniteQueryOptions({
         queryKey: packageKeys.mine(),
-        queryFn: ({ signal }) =>
-            request<WorkflowPackage[]>(
-                api.GET('/api/v1/workflow-packages', { signal })
-            ),
+        queryFn: async ({ pageParam, signal }) => {
+            const page = await request(
+                api.GET('/api/v1/workflow-packages', {
+                    params: { query: { cursor: pageParam, limit: 30 } },
+                    signal,
+                })
+            );
+            return { items: page.data, next: page.nextCursor ?? null };
+        },
+        ...cursorPages,
     });
 
 /**

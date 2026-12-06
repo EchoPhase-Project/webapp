@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@solidjs/testing-library';
 import { CsrfService } from '@shared/api/csrf';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage } from '@shared/testing/render-page';
 import { expectNoA11yViolations } from '@shared/testing/axe';
+import { authKeys } from '@shared/api/auth-keys';
+import { sessionClient } from '@shared/api/session-provider';
 import SessionsPage from './SessionsPage';
 
 const firefox =
@@ -35,6 +37,7 @@ describe('SessionsPage', () => {
 
         expect(await screen.findByText('Firefox on Linux')).toBeTruthy();
         expect(screen.getByText('echophase-cli')).toBeTruthy();
+        const invalidate = vi.spyOn(sessionClient(), 'invalidateQueries');
 
         fireEvent.click(
             screen.getAllByRole('button', { name: 'Revoke session' })[0]
@@ -45,7 +48,9 @@ describe('SessionsPage', () => {
         );
         const [revoke] = api.calls('DELETE /api/v1/sessions/s1');
         expect(revoke.headers.get(CsrfService.HEADER)).toBe('t0k3n');
-        expect(api.calls('GET /api/v1/sessions')).toHaveLength(2);
+        // The row goes from the cache; the user is asked again, not the list.
+        expect(api.calls('GET /api/v1/sessions')).toHaveLength(1);
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: authKeys.me() });
     });
 
     it('shows a refused revoke above the list', async () => {
@@ -150,13 +155,19 @@ describe('SessionsPage', () => {
         );
         expect(document.querySelector('td .skeleton-text')).not.toBeNull();
         expect(screen.queryByText('No active sessions')).toBeNull();
-        expect(screen.getByRole('status').textContent).toBe('Loading…');
+        expect(
+            screen
+                .getAllByRole('status')
+                .some((region) => region.textContent === 'Loading…')
+        ).toBe(true);
         await expectNoA11yViolations();
 
         answer();
         expect(await screen.findByText('Firefox on Linux')).toBeTruthy();
         expect(document.querySelectorAll('tbody tr')).toHaveLength(1);
         expect(document.querySelector('.skeleton-text')).toBeNull();
-        expect(screen.getByRole('status').textContent).toBe('');
+        expect(
+            screen.getAllByRole('status').every((r) => r.textContent === '')
+        ).toBe(true);
     });
 });

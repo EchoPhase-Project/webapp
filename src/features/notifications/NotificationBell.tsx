@@ -1,6 +1,7 @@
 import { createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
-import { useQuery } from '@tanstack/solid-query';
+import { useInfiniteQuery } from '@tanstack/solid-query';
+import { createPagedList } from '@shared/api/paged-list';
 import { IconBell } from '@shared/ui/icons';
 import { useAuth } from '@shared/api/auth';
 import { SignedIn } from '@shared/api/auth-guards';
@@ -12,12 +13,14 @@ import Button from '@shared/ui/Button';
 import ErrorSummary from '@shared/ui/forms/ErrorSummary';
 import HeaderButton from '@shared/ui/HeaderButton';
 import Popover from '@shared/ui/Popover';
+import Paginated, { paginatedItem } from '@shared/ui/Paginated';
 import RemoveButton from '@shared/ui/RemoveButton';
 import {
     deleteNotificationMutation,
-    inboxQuery,
+    inboxInfiniteQuery,
     markAllNotificationsReadMutation,
     markNotificationReadMutation,
+    unreadOf,
 } from './api';
 import { notificationOf } from './events';
 import { wordingOf } from './wording';
@@ -41,13 +44,14 @@ export default function NotificationBell(props: { feed: NotificationFeed }) {
     const { isAuthenticated } = useAuth();
     const date = useDateFormat();
     const navigate = useNavigate();
-    // Outside the guards: asked only while someone is signed in.
-    const inbox = useQuery(() => ({
-        ...inboxQuery(),
-        enabled: isAuthenticated(),
-    }));
-    const items = () => inbox.data?.items ?? [];
-    const unread = () => inbox.data?.unread ?? 0;
+    // Outside the guards: asked only while someone is signed in. The list a
+    // page at a time ("Show older"); the unread count from its first page.
+    const inbox = createPagedList(() => inboxInfiniteQuery(isAuthenticated()));
+    // The same query (no second request): its first page has the count.
+    const counted = useInfiniteQuery(() =>
+        inboxInfiniteQuery(isAuthenticated())
+    );
+    const unread = () => unreadOf(counted.data);
     // The actions' failures show in the panel.
     const acting = createSubmit();
     const markRead = acting.mutation(markNotificationReadMutation);
@@ -140,54 +144,62 @@ export default function NotificationBell(props: { feed: NotificationFeed }) {
                         </Show>
                     </div>
                     <ErrorSummary errors={acting.errors()} />
-                    <Show
-                        when={items().length > 0}
-                        fallback={
-                            <p class="muted notifications-empty">
+                    <Paginated
+                        list={inbox}
+                        moreLabel={t('older', 'Show older')}
+                        empty={
+                            <span class="notifications-empty">
                                 {t('empty', 'Nothing new.')}
-                            </p>
+                            </span>
                         }
                     >
-                        <ul class="notifications-list">
-                            <For each={items()}>
-                                {(n) => {
-                                    const words = () => wordingOf(n, t);
-                                    return (
-                                        <li classList={{ unread: !n.read }}>
-                                            {/* eslint-disable-next-line no-restricted-syntax -- an item of the list that opens what it is about, not an action button */}
-                                            <button
-                                                type="button"
-                                                class="notification-item"
-                                                onClick={() => void openItem(n)}
+                        {(items) => (
+                            <ul class="notifications-list">
+                                <For each={items()}>
+                                    {(n) => {
+                                        const words = () => wordingOf(n, t);
+                                        return (
+                                            <li
+                                                classList={{ unread: !n.read }}
+                                                {...paginatedItem}
                                             >
-                                                <span class="notification-title">
-                                                    {words().title}
-                                                </span>
-                                                <Show when={words().body}>
-                                                    <span class="notification-body">
-                                                        {words().body}
+                                                {/* eslint-disable-next-line no-restricted-syntax -- an item of the list that opens what it is about, not an action button */}
+                                                <button
+                                                    type="button"
+                                                    class="notification-item"
+                                                    onClick={() =>
+                                                        void openItem(n)
+                                                    }
+                                                >
+                                                    <span class="notification-title">
+                                                        {words().title}
                                                     </span>
-                                                </Show>
-                                                <span class="notification-time muted">
-                                                    {date(n.createdAt)}
-                                                </span>
-                                            </button>
-                                            <RemoveButton
-                                                label={t(
-                                                    'delete',
-                                                    'Delete notification'
-                                                )}
-                                                disabled={acting.busy()}
-                                                onClick={() =>
-                                                    void deleteOne.run(n.id)
-                                                }
-                                            />
-                                        </li>
-                                    );
-                                }}
-                            </For>
-                        </ul>
-                    </Show>
+                                                    <Show when={words().body}>
+                                                        <span class="notification-body">
+                                                            {words().body}
+                                                        </span>
+                                                    </Show>
+                                                    <span class="notification-time muted">
+                                                        {date(n.createdAt)}
+                                                    </span>
+                                                </button>
+                                                <RemoveButton
+                                                    label={t(
+                                                        'delete',
+                                                        'Delete notification'
+                                                    )}
+                                                    disabled={acting.busy()}
+                                                    onClick={() =>
+                                                        void deleteOne.run(n.id)
+                                                    }
+                                                />
+                                            </li>
+                                        );
+                                    }}
+                                </For>
+                            </ul>
+                        )}
+                    </Paginated>
                 </Popover>
             </div>
         </SignedIn>

@@ -125,27 +125,46 @@ describe('NotificationBell', () => {
         expect(api.calls(INBOX)).toHaveLength(1);
     });
 
-    it('keeps the newest 50', async () => {
-        const items = Array.from({ length: 50 }, (_, i) =>
-            item({ id: `n${i}`, title: `Old ${i}`, read: true })
-        );
-        fakeApi({
+    it('shows older ones a page at a time, and a new one on top', async () => {
+        const api = fakeApi({
             ...signedIn,
-            [INBOX]: () => json(200, { items, unread: 0 }),
+            [INBOX]: (req) =>
+                new URL(req.url).searchParams.get('after') === 'n1'
+                    ? json(200, {
+                          items: [
+                              item({ id: 'n0', title: 'Oldest', read: true }),
+                          ],
+                          unread: 0,
+                          nextCursor: null,
+                      })
+                    : json(200, {
+                          items: [
+                              item({ id: 'n2', title: 'Old 2', read: true }),
+                              item({ id: 'n1', title: 'Old 1', read: true }),
+                          ],
+                          unread: 0,
+                          nextCursor: 'n1',
+                      }),
         });
         const { value, emit } = feed();
         renderPage(() => <Bell feed={value} />);
         await openBell('Notifications');
-        await waitFor(() => expect(titles()).toHaveLength(50));
+        await waitFor(() => expect(titles()).toEqual(['Old 2', 'Old 1']));
 
+        fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
+        await waitFor(() =>
+            expect(titles()).toEqual(['Old 2', 'Old 1', 'Oldest'])
+        );
+        expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
         emit('notification.created', created({ id: 'new', title: 'New' }));
 
         await waitFor(() => expect(titles()[0]).toBe('New'));
-        expect(titles()).toHaveLength(50);
-        expect(titles()).not.toContain('Old 49');
+        expect(titles()).toHaveLength(4);
         expect(
             screen.getByRole('button', { name: 'Notifications (1 unread)' })
         ).toBeTruthy();
+        expect(api.calls(INBOX)).toHaveLength(2);
+        await expectNoA11yViolations();
     });
 
     it('leaves an event before the first load to that load', async () => {

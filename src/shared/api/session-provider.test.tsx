@@ -69,7 +69,10 @@ describe('a client per session', () => {
         const server = fakeApi({
             ...meAs(() => me),
             'GET /api/v1/notes': () =>
-                json(200, [{ id: 'n1', title: `${me?.name}'s note` }]),
+                json(200, {
+                    data: [{ id: 'n1', title: `${me?.name}'s note` }],
+                    nextCursor: null,
+                }),
         });
         function Notes() {
             const notes = useQuery(() => ({
@@ -79,7 +82,9 @@ describe('a client per session', () => {
                         api.GET('/api/v1/notes', { params: { query: {} } })
                     ),
             }));
-            return <p>{notes.data?.map((note) => note.title).join(', ')}</p>;
+            return (
+                <p>{notes.data?.data.map((note) => note.title).join(', ')}</p>
+            );
         }
         renderPage(() => (
             <>
@@ -101,9 +106,10 @@ describe('a client per session', () => {
         expect(server.calls('GET /api/v1/notes')).toHaveLength(3);
         // The old client is cleared, its queries gone.
         expect(annas.getQueryCache().getAll()).toHaveLength(0);
-        expect(sessionClient().getQueryData(['notes'])).toEqual([
-            { id: 'n1', title: "Boris's note" },
-        ]);
+        expect(sessionClient().getQueryData(['notes'])).toEqual({
+            data: [{ id: 'n1', title: "Boris's note" }],
+            nextCursor: null,
+        });
     });
 
     it("keeps a late answer of the previous user's mutation out of the next session", async () => {

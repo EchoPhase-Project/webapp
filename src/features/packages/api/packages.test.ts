@@ -25,7 +25,10 @@ const mine = pkg({ access: 'Owner' }) as unknown as WorkflowPackage;
 /** Everything about the package `id` and the lists, as pages read them. */
 function seed(id = 'p1') {
     const client = sessionClient();
-    client.setQueryData(packageKeys.mine(), [mine]);
+    client.setQueryData(packageKeys.mine(), {
+        pages: [{ items: [mine], next: null }],
+        pageParams: [undefined],
+    });
     client.setQueryData(packageKeys.explore('', ''), { pages: [] });
     client.setQueryData(packageKeys.explore('bot', ''), { pages: [] });
     client.setQueryData(packageKeys.detail(id), { ...mine, id });

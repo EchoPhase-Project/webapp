@@ -22,7 +22,7 @@ export const cursorPages = {
  * What a cursor list is described with in its feature's api.ts: an
  * infiniteQueryOptions of `Page<T>` pages, with `cursorPages` spread in.
  */
-export interface CursorListOptions<T> {
+export interface CursorListOptions<T, P extends Page<T> = Page<T>> {
     queryKey: QueryKey;
     // A method's parameters are bivariant: a description's queryFn takes the
     // context of its own key, which is narrower than QueryKey.
@@ -30,11 +30,11 @@ export interface CursorListOptions<T> {
         | {
               call(
                   context: QueryFunctionContext<QueryKey, string | undefined>
-              ): Page<T> | Promise<Page<T>>;
+              ): P | Promise<P>;
           }['call']
         | SkipToken;
     initialPageParam: string | undefined;
-    getNextPageParam: GetNextPageParamFunction<string | undefined, Page<T>>;
+    getNextPageParam: GetNextPageParamFunction<string | undefined, P>;
 }
 
 /** A list's pages in the cache. */
@@ -48,9 +48,9 @@ export type CursorListData<T> = InfiniteData<Page<T>, string | undefined>;
  * `createPagination`), which adds "Show more" or the pages, the states and
  * the focus.
  */
-export function createPagedList<T>(
-    describe: () => CursorListOptions<T>
-): PagedList<T> {
+export function createPagedList<P extends Page<unknown>>(
+    describe: () => CursorListOptions<P['items'][number], P>
+): PagedList<P['items'][number]> {
     const query = useInfiniteQuery(describe);
 
     // Which list this is: another search or filter is another key.

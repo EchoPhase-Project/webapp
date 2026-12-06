@@ -1912,11 +1912,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's notes and those shared with them: their pinned ones first, then by last change. `q` searches title and text. */
+        /**
+         * A page of the caller's notes and those shared with them: their pinned
+         *     ones first, then by last change. `q` searches title and text; `cursor`
+         *     is the `nextCursor` of the page before.
+         */
         get: {
             parameters: {
                 query?: {
                     q?: string;
+                    cursor?: string;
                     limit?: number;
                 };
                 header?: never;
@@ -1931,7 +1936,16 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        'application/json': components['schemas']['NoteResponse'][];
+                        'application/json': components['schemas']['NoteResponseCursorPageResponse'];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
                     };
                 };
             };
@@ -2299,11 +2313,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The newest notifications, and how many in the inbox are unread. */
+        /**
+         * A page of notifications, newest first, and how many in the inbox are
+         *     unread. `after` is the `nextCursor` of the page before.
+         */
         get: {
             parameters: {
                 query?: {
                     limit?: number;
+                    after?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3713,10 +3731,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's packages, then those shared with them. */
+        /**
+         * The caller's packages, then those shared with them, latest change
+         *     first, a page at a time (pass the answer's nextCursor as `cursor`).
+         */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    cursor?: string;
+                    limit?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -3729,7 +3753,16 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        'application/json': components['schemas']['PackageResponse'][];
+                        'application/json': components['schemas']['PackageResponseCursorPageResponse'];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
                     };
                 };
             };
@@ -5738,6 +5771,12 @@ export interface components {
              */
             updatedAt: string;
         };
+        /** @description One page of a cursor-paginated list; pass NextCursor to get the next one. */
+        NoteResponseCursorPageResponse: {
+            data: components['schemas']['NoteResponse'][];
+            nextCursor?: string | null;
+            readonly hasMore: boolean;
+        };
         NoteShareResponse: {
             user: components['schemas']['UserSummaryResponse'];
             /** @description May change the title and text. */
@@ -5756,6 +5795,8 @@ export interface components {
              * @description How many in the inbox are unread.
              */
             unread: number;
+            /** @description The `after` of the next, older page; null on the last page. */
+            nextCursor?: string | null;
         };
         NotificationResponse: {
             /**

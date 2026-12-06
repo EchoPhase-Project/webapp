@@ -28,7 +28,8 @@ describe('QuickNoteButton', () => {
         let notes = [note('n1', 'Groceries')];
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/notes': () => json(200, notes),
+            'GET /api/v1/notes': () =>
+                json(200, { data: notes, nextCursor: null }),
             'POST /api/v1/notes': () => {
                 notes = [note('n2', 'Idea'), ...notes];
                 return json(201, notes[0]);

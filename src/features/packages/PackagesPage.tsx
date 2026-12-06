@@ -1,6 +1,5 @@
 import { createSignal, For, Show } from 'solid-js';
 import { A, useNavigate } from '@solidjs/router';
-import { useQuery } from '@tanstack/solid-query';
 import { IconPlus } from '@shared/ui/icons';
 import { usePageMeta } from '@shared/meta/page-meta';
 import { groupErrors, type FormErrors } from '@shared/api/errors';
@@ -12,8 +11,10 @@ import Button, { LinkButton } from '@shared/ui/Button';
 import EmptyState from '@shared/ui/EmptyState';
 import ErrorSummary from '@shared/ui/forms/ErrorSummary';
 import PageHeader from '@shared/ui/PageHeader';
-import QueryState from '@shared/ui/QueryState';
-import { myPackagesQuery } from './api/packages';
+import { createPagedList } from '@shared/api/paged-list';
+import type { WorkflowPackage } from '@shared/api/types';
+import Paginated, { paginatedItem } from '@shared/ui/Paginated';
+import { myPackagesInfiniteQuery } from './api/packages';
 import ImportWorkflowButton from './components/ImportWorkflowButton';
 import PackageEditorModal from './components/PackageEditorModal';
 import PackageOrigin from './components/PackageOrigin';
@@ -38,11 +39,12 @@ export default function PackagesPage() {
         ),
     }));
 
-    const packages = useQuery(() => myPackagesQuery());
-    const mine = () =>
-        (packages.data ?? []).filter((p) => p.access === 'Owner');
-    const shared = () =>
-        (packages.data ?? []).filter((p) => p.access !== 'Owner');
+    // Own ones come first, then shared ones: the loaded pages split in two.
+    const packages = createPagedList(() => myPackagesInfiniteQuery());
+    const own = (items: WorkflowPackage[]) =>
+        items.filter((p) => p.access === 'Owner');
+    const others = (items: WorkflowPackage[]) =>
+        items.filter((p) => p.access !== 'Owner');
 
     const [creating, setCreating] = createSignal(false);
     const [errors, setErrors] = createSignal<FormErrors>({});
@@ -73,27 +75,29 @@ export default function PackagesPage() {
             />
             <ErrorSummary errors={errors()} />
 
-            <QueryState query={packages}>
-                {() => (
+            <Paginated list={packages} auto>
+                {(items) => (
                     <>
                         <Show
-                            when={mine().length > 0}
+                            when={own(items()).length > 0}
                             fallback={
-                                <EmptyState
-                                    action={
-                                        <LinkButton href="/explore">
-                                            {t(
-                                                'empty_explore',
-                                                'Find one in Explore'
-                                            )}
-                                        </LinkButton>
-                                    }
-                                >
-                                    {t(
-                                        'packages.empty',
-                                        'No packages yet: install one from Explore, start a new one or import a workflow.'
-                                    )}
-                                </EmptyState>
+                                <Show when={packages.loaded()}>
+                                    <EmptyState
+                                        action={
+                                            <LinkButton href="/explore">
+                                                {t(
+                                                    'empty_explore',
+                                                    'Find one in Explore'
+                                                )}
+                                            </LinkButton>
+                                        }
+                                    >
+                                        {t(
+                                            'packages.empty',
+                                            'No packages yet: install one from Explore, start a new one or import a workflow.'
+                                        )}
+                                    </EmptyState>
+                                </Show>
                             }
                         >
                             <CardGrid
@@ -101,9 +105,12 @@ export default function PackagesPage() {
                                 size="medium"
                                 class="workflows-list--grid"
                             >
-                                <For each={mine()}>
+                                <For each={own(items())}>
                                     {(p) => (
-                                        <li class="workflows-item card">
+                                        <li
+                                            class="workflows-item card"
+                                            {...paginatedItem}
+                                        >
                                             <span class="workflows-item-main">
                                                 <span class="workflows-item-title">
                                                     <A
@@ -146,7 +153,7 @@ export default function PackagesPage() {
                             </CardGrid>
                         </Show>
 
-                        <Show when={shared().length > 0}>
+                        <Show when={others(items()).length > 0}>
                             <section class="workflow-section">
                                 <h2>
                                     {t('packages.shared', 'Shared with you')}
@@ -156,9 +163,12 @@ export default function PackagesPage() {
                                     size="medium"
                                     class="workflows-list--grid"
                                 >
-                                    <For each={shared()}>
+                                    <For each={others(items())}>
                                         {(p) => (
-                                            <li class="workflows-item card">
+                                            <li
+                                                class="workflows-item card"
+                                                {...paginatedItem}
+                                            >
                                                 <span class="workflows-item-main">
                                                     <A
                                                         href={`/explore/${p.id}`}
@@ -193,7 +203,7 @@ export default function PackagesPage() {
                         </Show>
                     </>
                 )}
-            </QueryState>
+            </Paginated>
 
             <PackageEditorModal
                 open={creating()}

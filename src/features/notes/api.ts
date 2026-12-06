@@ -1,9 +1,11 @@
 import {
+    infiniteQueryOptions,
     keepPreviousData,
     mutationOptions,
     queryOptions,
     type QueryClient,
 } from '@tanstack/solid-query';
+import { cursorPages } from '@shared/api/paged-list';
 import { api, request } from '@shared/api/client';
 import type { Note, NoteInput, NoteShare } from '@shared/api/types';
 import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
@@ -18,21 +20,31 @@ export const noteKeys = {
 };
 
 /**
- * The caller's notes and those shared with them; `q` searches title and
- * text. No search, an empty one and one of spaces are one key. While a new
- * search is out, the last answer stays shown.
+ * The caller's notes and those shared with them, a page at a time: their
+ * pinned ones first, then the latest change. `q` searches title and text.
+ * No search, an empty one and one of spaces are one key. While a new search
+ * is out, the last answer stays shown.
  */
-export const notesQuery = (q?: string) => {
+export const notesInfiniteQuery = (q?: string) => {
     const search = q?.trim() ?? '';
-    return queryOptions({
+    return infiniteQueryOptions({
         queryKey: noteKeys.list(search),
-        queryFn: ({ signal }) =>
-            request<Note[]>(
+        queryFn: async ({ pageParam, signal }) => {
+            const page = await request(
                 api.GET('/api/v1/notes', {
-                    params: { query: { q: search || undefined, limit: 500 } },
+                    params: {
+                        query: {
+                            q: search || undefined,
+                            cursor: pageParam,
+                            limit: 50,
+                        },
+                    },
                     signal,
                 })
-            ),
+            );
+            return { items: page.data, next: page.nextCursor ?? null };
+        },
+        ...cursorPages,
         placeholderData: keepPreviousData,
     });
 };
@@ -50,7 +62,11 @@ export const noteQuery = (id: string) =>
             ),
     });
 
-/** A note saved: kept as the server answered it, and the lists asked again. */
+/**
+ * A note saved: kept as the server answered it, and the lists asked again (a
+ * save moves the note to the top, and a pin among the pinned: a patch in
+ * place would keep it where it was).
+ */
 function saved(queryClient: QueryClient, note: Note) {
     queryClient.setQueryData(noteKeys.detail(note.id), note);
     return queryClient.invalidateQueries({ queryKey: noteKeys.lists() });

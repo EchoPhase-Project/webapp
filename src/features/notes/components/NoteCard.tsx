@@ -3,6 +3,7 @@ import { IconClock, IconPinnedFilled, IconUsers } from '@shared/ui/icons';
 import type { Note } from '@shared/api/types';
 import { useDateFormat } from '@shared/lib/date-format';
 import { plainText } from '@shared/lib/markdown';
+import { paginatedItem } from '@shared/ui/Paginated';
 import { useLocalizer } from '@shared/i18n/i18n-context';
 
 const EXCERPT = 180;
@@ -23,6 +24,7 @@ export default function NoteCard(props: { note: Note; onOpen: () => void }) {
             type="button"
             class="note-card card"
             onClick={() => props.onOpen()}
+            {...paginatedItem}
         >
             <span class="note-card-head">
                 <span class="note-card-title">{props.note.title}</span>

@@ -2,6 +2,7 @@ import type { Session } from '@shared/api/types';
 import { useLocalizer } from '@shared/i18n/i18n-context';
 import { Table, Cell, Row } from '@shared/ui/Table';
 import { parseUserAgent } from '@shared/lib/user-agent';
+import { paginatedItem } from '@shared/ui/Paginated';
 import RemoveButton from '@shared/ui/RemoveButton';
 
 export default function SessionsTable(props: {
@@ -32,7 +33,7 @@ export default function SessionsTable(props: {
             placeholder={() => <>{t('empty', 'No active sessions')}</>}
             tableProps={{ class: 'sessions' }}
             render={({ item: session }) => (
-                <Row>
+                <Row props={paginatedItem}>
                     <Cell
                         label={t('columns.device', 'Device')}
                         text={device(session.deviceId ?? '')}

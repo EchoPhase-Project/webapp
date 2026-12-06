@@ -14,24 +14,27 @@ describe('PackagesPage', () => {
         fakeApi({
             ...signedIn,
             'GET /api/v1/workflow-packages': () =>
-                json(200, [
-                    pkg({
-                        id: 'p1',
-                        name: 'Mine',
-                        access: 'Owner',
-                        workflows: 3,
-                        latestVersion: 0,
-                    }),
-                    pkg({
-                        id: 'p2',
-                        name: 'Installed',
-                        access: 'Owner',
-                        workflows: 2,
-                        latestVersion: 0,
-                        source: { packageId: 'x', version: 4 },
-                    }),
-                    pkg({ id: 'p3', name: 'From Ann', access: 'Read' }),
-                ]),
+                json(200, {
+                    data: [
+                        pkg({
+                            id: 'p1',
+                            name: 'Mine',
+                            access: 'Owner',
+                            workflows: 3,
+                            latestVersion: 0,
+                        }),
+                        pkg({
+                            id: 'p2',
+                            name: 'Installed',
+                            access: 'Owner',
+                            workflows: 2,
+                            latestVersion: 0,
+                            source: { packageId: 'x', version: 4 },
+                        }),
+                        pkg({ id: 'p3', name: 'From Ann', access: 'Read' }),
+                    ],
+                    nextCursor: null,
+                }),
         });
 
         renderPage(() => <PackagesPage />);
@@ -56,7 +59,8 @@ describe('PackagesPage', () => {
     it('offers Explore when there are none', async () => {
         fakeApi({
             ...signedIn,
-            'GET /api/v1/workflow-packages': () => json(200, []),
+            'GET /api/v1/workflow-packages': () =>
+                json(200, { data: [], nextCursor: null }),
         });
 
         renderPage(() => <PackagesPage />);
@@ -76,7 +80,10 @@ describe('PackagesPage', () => {
             'GET /api/v1/workflow-packages': () =>
                 broken
                     ? json(500, { code: 'TestBroken', message: 'Try later.' })
-                    : json(200, [pkg({ name: 'Mine', access: 'Owner' })]),
+                    : json(200, {
+                          data: [pkg({ name: 'Mine', access: 'Owner' })],
+                          nextCursor: null,
+                      }),
         });
 
         renderPage(() => <PackagesPage />);
@@ -94,7 +101,8 @@ describe('PackagesPage', () => {
     it('shows what the server says about a new package’s name under that field', async () => {
         fakeApi({
             ...signedIn,
-            'GET /api/v1/workflow-packages': () => json(200, []),
+            'GET /api/v1/workflow-packages': () =>
+                json(200, { data: [], nextCursor: null }),
             'POST /api/v1/workflow-packages': () =>
                 json(400, [
                     {
@@ -134,7 +142,8 @@ describe('PackagesPage', () => {
         });
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/workflow-packages': () => json(200, []),
+            'GET /api/v1/workflow-packages': () =>
+                json(200, { data: [], nextCursor: null }),
             'POST /api/v1/workflow-packages': () => json(201, created),
         });
         const { history } = renderPage(() => <PackagesPage />);
@@ -166,7 +175,8 @@ describe('PackagesPage', () => {
         let refuse = true;
         fakeApi({
             ...signedIn,
-            'GET /api/v1/workflow-packages': () => json(200, []),
+            'GET /api/v1/workflow-packages': () =>
+                json(200, { data: [], nextCursor: null }),
             'POST /api/v1/workflows/import/file': () =>
                 refuse
                     ? json(400, {

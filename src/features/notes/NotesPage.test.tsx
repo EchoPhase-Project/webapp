@@ -5,7 +5,7 @@ import { sessionClient } from '@shared/api/session-provider';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage } from '@shared/testing/render-page';
 import { expectNoA11yViolations } from '@shared/testing/axe';
-import { noteKeys, notesQuery } from './api';
+import { noteKeys, notesInfiniteQuery } from './api';
 import NotesPage from './NotesPage';
 
 const note = (over: Record<string, unknown> = {}) => ({
@@ -31,15 +31,18 @@ describe('NotesPage', () => {
         fakeApi({
             ...signedIn,
             'GET /api/v1/notes': () =>
-                json(200, [
-                    note(),
-                    note({
-                        id: 'n2',
-                        title: 'Plan',
-                        access: 'Read',
-                        owner: { id: 'u2', userName: 'bob', name: 'Bob' },
-                    }),
-                ]),
+                json(200, {
+                    data: [
+                        note(),
+                        note({
+                            id: 'n2',
+                            title: 'Plan',
+                            access: 'Read',
+                            owner: { id: 'u2', userName: 'bob', name: 'Bob' },
+                        }),
+                    ],
+                    nextCursor: null,
+                }),
         });
 
         renderPage(() => <NotesPage />);
@@ -54,7 +57,8 @@ describe('NotesPage', () => {
         let notes: unknown[] = [];
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/notes': () => json(200, notes),
+            'GET /api/v1/notes': () =>
+                json(200, { data: notes, nextCursor: null }),
             'POST /api/v1/notes': () => {
                 notes = [note({ id: 'n9', title: 'Idea' })];
                 return json(201, notes[0]);
@@ -97,7 +101,8 @@ describe('NotesPage', () => {
     it('shows a refused reminder under its field', async () => {
         fakeApi({
             ...signedIn,
-            'GET /api/v1/notes': () => json(200, []),
+            'GET /api/v1/notes': () =>
+                json(200, { data: [], nextCursor: null }),
             'POST /api/v1/notes': () =>
                 json(400, [
                     {
@@ -131,7 +136,8 @@ describe('NotesPage', () => {
         let notes = [note()];
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/notes': () => json(200, notes),
+            'GET /api/v1/notes': () =>
+                json(200, { data: notes, nextCursor: null }),
             'PUT /api/v1/notes/n1': async (req) => {
                 const body = (await req.json()) as { title: string };
                 notes = [note({ title: body.title, stamp: 's2' })];
@@ -166,7 +172,8 @@ describe('NotesPage', () => {
         let notes = [note(), note({ id: 'n2', title: 'Plan' })];
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/notes': () => json(200, notes),
+            'GET /api/v1/notes': () =>
+                json(200, { data: notes, nextCursor: null }),
             'DELETE /api/v1/notes/n1': () => {
                 notes = notes.filter((n) => n.id !== 'n1');
                 return new Response(null, { status: 204 });
@@ -196,7 +203,8 @@ describe('NotesPage', () => {
         ];
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/notes': () => json(200, notes),
+            'GET /api/v1/notes': () =>
+                json(200, { data: notes, nextCursor: null }),
             'DELETE /api/v1/notes/n1/shares/u1': () => {
                 notes = [];
                 return new Response(null, { status: 204 });
@@ -217,7 +225,8 @@ describe('NotesPage', () => {
     it('opens the note of ?open=, then drops the parameter', async () => {
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/notes': () => json(200, []),
+            'GET /api/v1/notes': () =>
+                json(200, { data: [], nextCursor: null }),
             'GET /api/v1/notes/n1': () => json(200, note()),
         });
 
@@ -237,7 +246,7 @@ describe('NotesPage', () => {
             'GET /api/v1/notes': () =>
                 broken
                     ? json(500, { code: 'TestBroken', message: 'Try later.' })
-                    : json(200, [note()]),
+                    : json(200, { data: [note()], nextCursor: null }),
         });
 
         renderPage(() => <NotesPage />);
@@ -255,12 +264,13 @@ describe('NotesPage', () => {
         const api = fakeApi({
             ...signedIn,
             'GET /api/v1/notes': (req) =>
-                json(
-                    200,
-                    new URL(req.url).searchParams.get('q') === 'milk'
-                        ? [note()]
-                        : [note(), note({ id: 'n2', title: 'Plan' })]
-                ),
+                json(200, {
+                    data:
+                        new URL(req.url).searchParams.get('q') === 'milk'
+                            ? [note()]
+                            : [note(), note({ id: 'n2', title: 'Plan' })],
+                    nextCursor: null,
+                }),
         });
         const searches = () =>
             api
@@ -287,24 +297,29 @@ describe('NotesPage', () => {
     });
 });
 
-describe('notesQuery', () => {
+describe('notesInfiniteQuery', () => {
     it('makes one key of no search, an empty one and blanks', () => {
-        const key = notesQuery().queryKey;
-        expect(notesQuery('').queryKey).toEqual(key);
-        expect(notesQuery('  ').queryKey).toEqual(key);
-        expect(notesQuery(' milk ').queryKey).toEqual(noteKeys.list('milk'));
+        const key = notesInfiniteQuery().queryKey;
+        expect(notesInfiniteQuery('').queryKey).toEqual(key);
+        expect(notesInfiniteQuery('  ').queryKey).toEqual(key);
+        expect(notesInfiniteQuery(' milk ').queryKey).toEqual(
+            noteKeys.list('milk')
+        );
     });
 
     it('shows a note shared to read without the editor', async () => {
         fakeApi({
             ...signedIn,
             'GET /api/v1/notes': () =>
-                json(200, [
-                    note({
-                        access: 'Read',
-                        owner: { id: 'u2', userName: 'bob', name: 'Bob' },
-                    }),
-                ]),
+                json(200, {
+                    data: [
+                        note({
+                            access: 'Read',
+                            owner: { id: 'u2', userName: 'bob', name: 'Bob' },
+                        }),
+                    ],
+                    nextCursor: null,
+                }),
         });
 
         renderPage(() => <NotesPage />);

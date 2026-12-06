@@ -30,7 +30,7 @@ async function openList() {
     let notes = [note('n1', 'Groceries')];
     const api = fakeApi({
         ...signedIn,
-        'GET /api/v1/notes': () => json(200, notes),
+        'GET /api/v1/notes': () => json(200, { data: notes, nextCursor: null }),
     });
     renderPage(() => <NotesPage />);
     await screen.findByText('Groceries');

@@ -512,7 +512,8 @@ describe('MyPackagePage', () => {
         const api = fakeApi(
             routes({
                 'GET /api/v1/workflow-packages/p1/shares': () => json(200, []),
-                'GET /api/v1/workflow-packages': () => json(200, []),
+                'GET /api/v1/workflow-packages': () =>
+                    json(200, { data: [], nextCursor: null }),
                 'DELETE /api/v1/workflow-packages/p1': () =>
                     new Response(null, { status: 204 }),
             })

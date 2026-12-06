@@ -1,46 +1,101 @@
 import {
+    infiniteQueryOptions,
     mutationOptions,
-    queryOptions,
+    skipToken,
+    type InfiniteData,
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
-import type { AppNotification, NotificationInbox } from '@shared/api/types';
+import { cursorPages, type Page } from '@shared/api/paged-list';
+import type { AppNotification } from '@shared/api/types';
 import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
 import { notificationOf } from './events';
 
-/** How many of the newest notifications the inbox holds. */
-const INBOX_SIZE = 50;
+/** How many notifications a page of the inbox holds. */
+const INBOX_PAGE = 30;
 
 export const notificationKeys = {
     all: ['notifications'] as const,
     inbox: () => [...notificationKeys.all, 'inbox'] as const,
 };
 
-/** The newest notifications and the inbox's unread count. */
-export const inboxQuery = () =>
-    queryOptions({
-        queryKey: notificationKeys.inbox(),
-        queryFn: ({ signal }) =>
-            request<NotificationInbox>(
-                api.GET('/api/v1/notifications', {
-                    params: { query: { limit: INBOX_SIZE } },
-                    signal,
-                })
-            ),
-    });
+/** A page of the inbox, with the inbox's unread count (the same on each). */
+export type InboxPage = Page<AppNotification> & { unread: number };
+
+/** The inbox in the cache: its loaded pages, the newest first. */
+export type InboxData = InfiniteData<InboxPage, string | undefined>;
+
+/** The inbox's unread count, from its first page. */
+export const unreadOf = (data: { pages: InboxPage[] } | undefined) =>
+    data?.pages[0]?.unread ?? 0;
 
 /**
- * The inbox with a new notification on top (cut to INBOX_SIZE) and one more
+ * The user's notifications, the newest first, a page at a time ("Show
+ * older" in the bell's panel), and the inbox's unread count. Not asked
+ * for while nobody is signed in (`signedIn` false).
+ */
+export const inboxInfiniteQuery = (signedIn = true) =>
+    infiniteQueryOptions({
+        queryKey: notificationKeys.inbox(),
+        queryFn: !signedIn
+            ? skipToken
+            : async ({ pageParam, signal }): Promise<InboxPage> => {
+                  const inbox = await request(
+                      api.GET('/api/v1/notifications', {
+                          params: {
+                              query: { limit: INBOX_PAGE, after: pageParam },
+                          },
+                          signal,
+                      })
+                  );
+                  return {
+                      items: inbox.items,
+                      next: inbox.nextCursor ?? null,
+                      unread: inbox.unread,
+                  };
+              },
+        ...cursorPages,
+    });
+
+/** Each page with its items changed by `change` and its unread count by `unread`. */
+function mapInbox(
+    data: InboxData,
+    change: (items: AppNotification[]) => AppNotification[],
+    unread: (count: number) => number
+): InboxData {
+    return {
+        ...data,
+        pages: data.pages.map((page) => ({
+            ...page,
+            items: change(page.items),
+            unread: Math.max(0, unread(page.unread)),
+        })),
+    };
+}
+
+/**
+ * The inbox with a new notification on top of its first page and one more
  * unread; as it was when it holds that id already.
  */
 export function withNotification(
-    inbox: NotificationInbox,
+    data: InboxData,
     n: AppNotification
-): NotificationInbox {
-    if (inbox.items.some((i) => i.id === n.id)) return inbox;
+): InboxData {
+    if (data.pages.some((page) => page.items.some((i) => i.id === n.id)))
+        return data;
+    const [first, ...rest] = data.pages;
+    if (!first) return data;
+    const unread = (count: number) => count + (n.read ? 0 : 1);
     return {
-        items: [n, ...inbox.items].slice(0, INBOX_SIZE),
-        unread: inbox.unread + (n.read ? 0 : 1),
+        ...data,
+        pages: [
+            {
+                ...first,
+                items: [n, ...first.items],
+                unread: unread(first.unread),
+            },
+            ...rest.map((page) => ({ ...page, unread: unread(page.unread) })),
+        ],
     };
 }
 
@@ -62,17 +117,21 @@ export const markNotificationReadMutation = (queryClient: QueryClient) =>
             await queryClient.cancelQueries({
                 queryKey: notificationKeys.inbox(),
             });
-            queryClient.setQueryData<NotificationInbox>(
+            queryClient.setQueryData<InboxData>(
                 notificationKeys.inbox(),
                 (inbox) => {
-                    const n = inbox?.items.find((i) => i.id === id);
+                    const n = inbox?.pages
+                        .flatMap((page) => page.items)
+                        .find((i) => i.id === id);
                     if (!inbox || !n || n.read) return inbox;
-                    return {
-                        items: inbox.items.map((i) =>
-                            i.id === id ? { ...i, read: true } : i
-                        ),
-                        unread: Math.max(0, inbox.unread - 1),
-                    };
+                    return mapInbox(
+                        inbox,
+                        (items) =>
+                            items.map((i) =>
+                                i.id === id ? { ...i, read: true } : i
+                            ),
+                        (count) => count - 1
+                    );
                 }
             );
         },
@@ -115,8 +174,8 @@ export const notificationRealtime: RealtimeRules = {
             parse: notificationOf,
             apply: (n, queryClient) => {
                 const key = notificationKeys.inbox();
-                const before = queryClient.getQueryData<NotificationInbox>(key);
-                if (!before || before.items.some((i) => i.id === n.id)) return;
+                const before = queryClient.getQueryData<InboxData>(key);
+                if (!before) return;
                 queryClient.setQueryData(key, withNotification(before, n));
             },
             fallback: (queryClient) =>

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/solid-query';
+import { createPagedList } from '@shared/api/paged-list';
 import { createSubmit } from '@shared/api/submit';
 import { usePageMeta } from '@shared/meta/page-meta';
 import { useLocalizer } from '@shared/i18n/i18n-context';
@@ -6,11 +6,11 @@ import Button from '@shared/ui/Button';
 import ConfirmDialog, { createConfirm } from '@shared/ui/ConfirmDialog';
 import ErrorSummary from '@shared/ui/forms/ErrorSummary';
 import PageHeader from '@shared/ui/PageHeader';
-import QueryState from '@shared/ui/QueryState';
+import Paginated from '@shared/ui/Paginated';
 import {
     revokeAllSessionsMutation,
     revokeSessionMutation,
-    sessionsQuery,
+    sessionsInfiniteQuery,
 } from './api';
 import SessionsTable from './components/SessionsTable';
 
@@ -23,14 +23,14 @@ export default function SessionsPage() {
         description: t('description', 'List of current active sessions.'),
     }));
 
-    const sessions = useQuery(() => sessionsQuery());
+    const sessions = createPagedList(() => sessionsInfiniteQuery());
     // One session's failure shows above the list; revoking all shows its
     // own in the confirm dialog, which stays open.
     const one = createSubmit();
     const revokeOne = one.mutation(revokeSessionMutation);
     // Success ends the session: the page goes with it.
     const all = createConfirm(revokeAllSessionsMutation, (_: 'all') => {});
-    const isLoading = () => one.busy() || all.busy() || sessions.isPending;
+    const isLoading = () => one.busy() || all.busy() || !sessions.loaded();
 
     function revoke(id: string) {
         return revokeOne.run(id);
@@ -49,9 +49,7 @@ export default function SessionsPage() {
                 actions={
                     <Button
                         variant="danger-outline"
-                        disabled={
-                            isLoading() || (sessions.data ?? []).length === 0
-                        }
+                        disabled={isLoading() || sessions.items().length === 0}
                         onClick={() => all.ask('all')}
                     >
                         {t('revoke_all', 'Revoke all')}
@@ -60,7 +58,7 @@ export default function SessionsPage() {
             />
             <ErrorSummary errors={one.errors()} />
             {/* While the list loads, the table shows rows of bars. */}
-            <QueryState query={sessions} placeholder={[]}>
+            <Paginated list={sessions}>
                 {(list) => (
                     <SessionsTable
                         sessions={list()}
@@ -68,7 +66,7 @@ export default function SessionsPage() {
                         onRevoke={(id) => void revoke(id)}
                     />
                 )}
-            </QueryState>
+            </Paginated>
 
             <ConfirmDialog
                 {...all.dialog}

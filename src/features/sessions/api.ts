@@ -1,27 +1,39 @@
 import {
+    infiniteQueryOptions,
     mutationOptions,
-    queryOptions,
     type QueryClient,
 } from '@tanstack/solid-query';
+import { authKeys } from '@shared/api/auth-keys';
 import { api, request } from '@shared/api/client';
+import { cursorPages, removeItem } from '@shared/api/paged-list';
 import { endSession } from '@shared/api/session-provider';
+import type { Session } from '@shared/api/types';
 
 export const sessionKeys = {
     all: ['sessions'] as const,
     mine: () => [...sessionKeys.all, 'mine'] as const,
 };
 
-/** The signed-in user's sessions (the first page; it holds plenty). */
-export const sessionsQuery = () =>
-    queryOptions({
+/** The signed-in user's sessions, a page at a time. */
+export const sessionsInfiniteQuery = () =>
+    infiniteQueryOptions({
         queryKey: sessionKeys.mine(),
-        queryFn: async ({ signal }) =>
-            (await request(api.GET('/api/v1/sessions', { signal }))).data,
+        queryFn: async ({ pageParam, signal }) => {
+            const page = await request(
+                api.GET('/api/v1/sessions', {
+                    params: { query: { After: pageParam, Limit: 20 } },
+                    signal,
+                })
+            );
+            return { items: page.data, next: page.nextCursor ?? null };
+        },
+        ...cursorPages,
     });
 
 /**
- * One session. Revoking this device's own ends it: the list asked again
- * answers 401, which ends the session here too.
+ * One session: its row goes, with no request for the list. The user is
+ * asked again: revoking this device's own answers 401, which ends the
+ * session here too.
  */
 export const revokeSessionMutation = (queryClient: QueryClient) =>
     mutationOptions({
@@ -32,8 +44,15 @@ export const revokeSessionMutation = (queryClient: QueryClient) =>
                     params: { path: { id } },
                 })
             ),
-        onSuccess: () =>
-            queryClient.invalidateQueries({ queryKey: sessionKeys.all }),
+        onSuccess: (_, id) => {
+            removeItem<Session>(
+                queryClient,
+                sessionKeys.mine(),
+                id,
+                (session) => session.id
+            );
+            return queryClient.invalidateQueries({ queryKey: authKeys.me() });
+        },
     });
 
 /**

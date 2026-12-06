@@ -21,5 +21,6 @@
       "title": "Reminder: {note}"
     }
   },
-  "unread_count": "{count} new"
+  "unread_count": "{count} new",
+  "older": "Show older"
 }
