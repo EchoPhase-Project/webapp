@@ -23,6 +23,13 @@ import type {
     WorkflowSummary,
 } from '@shared/api/types';
 import { cursorPage, cursorPages } from '@shared/api/paged-list';
+import {
+    changedItemOf,
+    heldAtStamp,
+    realtimeRule,
+    removedIdOf,
+    type RealtimeRules,
+} from '@shared/api/realtime-rules';
 
 // Packages: the caller's own (their workflows live in them), and the
 // published ones everyone reads in Explore.
@@ -400,3 +407,46 @@ export const leavePackageMutation = (queryClient: QueryClient) =>
             ),
         onSuccess: (_, v) => gonePackage(queryClient, v.id),
     });
+
+/**
+ * A package changed elsewhere (its settings, a version, a share, an
+ * install): its details (with its workflows, versions and shares) and the
+ * caller's list are asked again, unless this tab holds it at that stamp
+ * already. A package gone (deleted, left, no longer shared) leaves the
+ * cache. After a reconnect the packages are asked again.
+ */
+export const packageRealtime: RealtimeRules = {
+    events: {
+        'package.changed': realtimeRule({
+            parse: (e) => changedItemOf(e.package),
+            apply: (item, queryClient) => {
+                if (heldAtStamp(queryClient, packageKeys.detail(item.id), item))
+                    return;
+                void queryClient.invalidateQueries({
+                    queryKey: packageKeys.detail(item.id),
+                });
+                void queryClient.invalidateQueries({
+                    queryKey: packageKeys.mine(),
+                });
+            },
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({
+                    queryKey: packageKeys.all,
+                }),
+        }),
+        'package.removed': realtimeRule({
+            parse: (e) => removedIdOf(e.package),
+            apply: (id, queryClient) => {
+                queryClient.removeQueries({ queryKey: packageKeys.detail(id) });
+                void queryClient.invalidateQueries({
+                    queryKey: packageKeys.mine(),
+                });
+            },
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({
+                    queryKey: packageKeys.all,
+                }),
+        }),
+    },
+    keys: [packageKeys.all],
+};

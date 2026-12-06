@@ -13,8 +13,13 @@ import {
     type IdempotentVariables,
 } from '@shared/api/idempotency';
 import type { Note, NoteInput, NoteShare } from '@shared/api/types';
-import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
-import { notificationKindOf } from './note-events';
+import {
+    changedItemOf,
+    heldAtStamp,
+    realtimeRule,
+    removedIdOf,
+    type RealtimeRules,
+} from '@shared/api/realtime-rules';
 
 export const noteKeys = {
     all: ['notes'] as const,
@@ -186,19 +191,36 @@ export const unshareNoteMutation = (queryClient: QueryClient, id: string) =>
     });
 
 /**
- * A note shared with the user shows up in an open list: asked again, as the
- * event (a notification) does not carry the note. After a reconnect the
- * notes are asked again: a share sent during the drop is lost.
+ * A note changed elsewhere (another tab, another device, someone it is
+ * shared with; a new share too): its open lists and its details are asked
+ * again, unless this tab holds it at that stamp already (it saved it). A
+ * note gone (deleted, or no longer shared) leaves the cache. After a
+ * reconnect the notes are asked again.
  */
 export const noteRealtime: RealtimeRules = {
     events: {
-        'notification.created': realtimeRule({
-            parse: notificationKindOf,
-            apply: (kind, queryClient) => {
-                if (kind === 'note_shared')
-                    void queryClient.invalidateQueries({
-                        queryKey: noteKeys.all,
-                    });
+        'note.changed': realtimeRule({
+            parse: (e) => changedItemOf(e.note),
+            apply: (note, queryClient) => {
+                if (heldAtStamp(queryClient, noteKeys.detail(note.id), note))
+                    return;
+                void queryClient.invalidateQueries({
+                    queryKey: noteKeys.detail(note.id),
+                });
+                void queryClient.invalidateQueries({
+                    queryKey: noteKeys.lists(),
+                });
+            },
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({ queryKey: noteKeys.all }),
+        }),
+        'note.removed': realtimeRule({
+            parse: (e) => removedIdOf(e.note),
+            apply: (id, queryClient) => {
+                queryClient.removeQueries({ queryKey: noteKeys.detail(id) });
+                void queryClient.invalidateQueries({
+                    queryKey: noteKeys.lists(),
+                });
             },
             fallback: (queryClient) =>
                 void queryClient.invalidateQueries({ queryKey: noteKeys.all }),

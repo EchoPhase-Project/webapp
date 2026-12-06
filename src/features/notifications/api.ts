@@ -8,7 +8,12 @@ import {
 import { api, request } from '@shared/api/client';
 import { cursorPage, cursorPages, type Page } from '@shared/api/paged-list';
 import type { AppNotification } from '@shared/api/types';
-import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
+import {
+    changedItemOf,
+    realtimeRule,
+    removedIdOf,
+    type RealtimeRules,
+} from '@shared/api/realtime-rules';
 import { notificationOf } from './events';
 
 /** How many notifications a page of the inbox holds. */
@@ -158,6 +163,9 @@ export const deleteNotificationMutation = (queryClient: QueryClient) =>
             queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
     });
 
+const refreshInbox = (queryClient: QueryClient) =>
+    void queryClient.invalidateQueries({ queryKey: notificationKeys.inbox() });
+
 /**
  * A new notification merged into the inbox from its event, with no request.
  * Before the first load there is nothing to merge into (that load has it);
@@ -178,6 +186,17 @@ export const notificationRealtime: RealtimeRules = {
                 void queryClient.invalidateQueries({
                     queryKey: notificationKeys.inbox(),
                 }),
+        }),
+        // Read or deleted in another tab: the inbox and its unread count.
+        'notification.changed': realtimeRule({
+            parse: (e) => changedItemOf(e.notification),
+            apply: (_, queryClient) => refreshInbox(queryClient),
+            fallback: refreshInbox,
+        }),
+        'notification.removed': realtimeRule({
+            parse: (e) => removedIdOf(e.notification),
+            apply: (_, queryClient) => refreshInbox(queryClient),
+            fallback: refreshInbox,
         }),
     },
     keys: [notificationKeys.inbox()],

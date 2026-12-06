@@ -11,6 +11,12 @@ import {
 } from '@shared/api/idempotency';
 import type { FilePurpose, StoredFile } from '@shared/api/types';
 import {
+    changedItemOf,
+    realtimeRule,
+    removedIdOf,
+    type RealtimeRules,
+} from '@shared/api/realtime-rules';
+import {
     appendItem,
     cursorPage,
     cursorPages,
@@ -81,3 +87,29 @@ export const deleteFileMutation = (queryClient: QueryClient) =>
         onSuccess: (_, id) =>
             removeItem(queryClient, fileKeys.mine(), id, fileId),
     });
+
+/**
+ * A file uploaded elsewhere (another tab, a workflow) shows in the list,
+ * asked again; a file deleted elsewhere leaves it, with no request.
+ */
+export const fileRealtime: RealtimeRules = {
+    events: {
+        'file.changed': realtimeRule({
+            parse: (e) => changedItemOf(e.file),
+            apply: (_, queryClient) =>
+                void queryClient.invalidateQueries({
+                    queryKey: fileKeys.mine(),
+                }),
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({ queryKey: fileKeys.all }),
+        }),
+        'file.removed': realtimeRule({
+            parse: (e) => removedIdOf(e.file),
+            apply: (id, queryClient) =>
+                removeItem(queryClient, fileKeys.mine(), id, fileId),
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({ queryKey: fileKeys.all }),
+        }),
+    },
+    keys: [fileKeys.all],
+};

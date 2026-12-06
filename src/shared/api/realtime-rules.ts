@@ -55,6 +55,42 @@ export interface RealtimeRules {
     resync?: (queryClient: QueryClient) => void;
 }
 
+/** The item of a `<noun>.changed` event: its id, and its stamp after the change. */
+export interface ChangedItem {
+    id: string;
+    stamp: string | null;
+}
+
+/** The `{ id, stamp }` of a change event, checked; undefined for another shape. */
+export function changedItemOf(value: unknown): ChangedItem | undefined {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const { id, stamp } = value as { id?: unknown; stamp?: unknown };
+    if (typeof id !== 'string') return undefined;
+    if (stamp != null && typeof stamp !== 'string') return undefined;
+    return { id, stamp: stamp ?? null };
+}
+
+/** The id of a `<noun>.removed` event, checked; undefined for another shape. */
+export function removedIdOf(value: unknown): string | undefined {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const { id } = value as { id?: unknown };
+    return typeof id === 'string' ? id : undefined;
+}
+
+/**
+ * Whether the cache holds the item at this stamp already: the change was
+ * made here (this tab saved it and kept the answer), nothing to load.
+ */
+export function heldAtStamp(
+    queryClient: QueryClient,
+    key: QueryKey,
+    item: ChangedItem
+): boolean {
+    if (!item.stamp) return false;
+    const held = queryClient.getQueryData<{ stamp?: unknown }>(key);
+    return held?.stamp === item.stamp;
+}
+
 /** Builds a rule with its parsed type checked between `parse` and `apply`. */
 export const realtimeRule = <E extends RealtimeEventType, T>(
     rule: RealtimeRule<E, T>

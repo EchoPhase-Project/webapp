@@ -5,14 +5,8 @@ import { sessionClient } from '@shared/api/session-provider';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage } from '@shared/testing/render-page';
 import { bindRealtimeRules } from '@shared/api/realtime-rules';
-import type { AppNotification } from '@shared/api/types';
-import {
-    fakeRealtimeFeed,
-    malformedEvent,
-    realtimeEvent,
-} from '@shared/testing/realtime-feed';
-import { noteRealtime } from './api';
-import { notificationKindOf } from './note-events';
+import { fakeRealtimeFeed } from '@shared/testing/realtime-feed';
+import { noteKeys, noteRealtime } from './api';
 import NotesPage from './NotesPage';
 
 const note = (id: string, title: string) => ({
@@ -29,18 +23,6 @@ const note = (id: string, title: string) => ({
 });
 
 const feed = fakeRealtimeFeed;
-
-/** A notification of a kind, as the server sends it. */
-const notification = (kind: string): AppNotification => ({
-    id: 'a1',
-    kind,
-    title: 'Shared with you',
-    body: '',
-    link: null,
-    params: {},
-    read: false,
-    createdAt: '2026-10-25T10:00:00Z',
-});
 
 /** An open notes page whose server list grows with `share()`. */
 async function openList() {
@@ -62,55 +44,53 @@ async function openList() {
     };
 }
 
-describe('notificationKindOf', () => {
-    it('reads a string kind, and nothing else', () => {
-        const kindOf = (fields: Record<string, unknown>) =>
-            notificationKindOf(malformedEvent('notification.created', fields));
-        expect(
-            notificationKindOf(
-                realtimeEvent('notification.created', {
-                    notification: notification('note_shared'),
-                })
-            )
-        ).toBe('note_shared');
-        expect(kindOf({ notification: { kind: 3 } })).toBeUndefined();
-        expect(kindOf({ notification: null })).toBeUndefined();
-        expect(kindOf({})).toBeUndefined();
-    });
-});
-
 describe('noteRealtime', () => {
     afterEach(() => {
         sessionStorage.clear();
     });
 
-    it('asks an open notes list again once when a note is shared', async () => {
+    it('asks an open notes list again when a note changes elsewhere (a share too)', async () => {
         const { emit, share, lists } = await openList();
 
         share();
-        emit('notification.created', {
-            notification: notification('note_shared'),
-        });
+        emit('note.changed', { note: { id: 'n2', stamp: 's9' } });
 
         expect(await screen.findByText('Plan')).toBeTruthy();
         expect(lists()).toBe(2);
     });
 
-    it('leaves the list alone for another kind of notification', async () => {
+    it('leaves the cache alone for a change it holds at that stamp (this tab saved it)', async () => {
         const { emit, lists } = await openList();
+        sessionClient().setQueryData(
+            noteKeys.detail('n1'),
+            note('n1', 'Groceries')
+        );
 
-        emit('notification.created', {
-            notification: notification('run_failed'),
-        });
+        emit('note.changed', { note: { id: 'n1', stamp: 's1' } });
 
         await new Promise((r) => setTimeout(r, 20));
         expect(lists()).toBe(1);
     });
 
+    it('drops a note that is gone, and asks the list again', async () => {
+        const { emit, lists } = await openList();
+        sessionClient().setQueryData(
+            noteKeys.detail('n1'),
+            note('n1', 'Groceries')
+        );
+
+        emit('note.removed', { note: { id: 'n1' } });
+
+        expect(
+            sessionClient().getQueryData(noteKeys.detail('n1'))
+        ).toBeUndefined();
+        await waitFor(() => expect(lists()).toBe(2));
+    });
+
     it('asks again for an event of an unknown shape', async () => {
         const { emitMalformed, lists } = await openList();
 
-        emitMalformed('notification.created', { note: 'renamed' });
+        emitMalformed('note.changed', { note: 'renamed' });
 
         await waitFor(() => expect(lists()).toBe(2));
     });

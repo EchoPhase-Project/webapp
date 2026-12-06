@@ -4962,6 +4962,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
+            /** @description The export file, as the export action gives it. */
             requestBody?: {
                 content: {
                     'application/json': unknown;
@@ -5426,6 +5427,20 @@ export interface components {
             /** @description The intent names to receive from now on; empty: none. */
             intents: string[];
         };
+        /** @description An API client of the user's (never its secret) was created or changed: load it again. */
+        ApiClientChangedEvent: {
+            apiClient: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'api_client.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         ApiClientClaims: {
             permissions?: {
                 [key: string]: string[];
@@ -5437,6 +5452,20 @@ export interface components {
             resource: string;
             /** @description The actions on it. */
             permissions: string[];
+        };
+        /** @description An API client of the user's (never its secret) is gone for the user: deleted. */
+        ApiClientRemovedEvent: {
+            apiClient: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'api_client.removed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         /** @description An API client. Its secret is stored only as a hash and never leaves the server. */
         ApiClientResponse: {
@@ -5777,6 +5806,20 @@ export interface components {
              */
             expires_in: number;
         };
+        /** @description A connection of the user's (never its tokens) was created or changed: load it again. */
+        ConnectionChangedEvent: {
+            connection: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'connection.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         /** @description A connection of the user's needs to be signed in again (its token was refused). */
         ConnectionReauthRequiredEvent: {
             connection: components['schemas']['ConnectionSummary'];
@@ -5785,6 +5828,20 @@ export interface components {
              * @enum {string}
              */
             type: 'connection.reauth_required';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
+        /** @description A connection of the user's (never its tokens) is gone for the user: deleted. */
+        ConnectionRemovedEvent: {
+            connection: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'connection.removed';
             /**
              * Format: uuid
              * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
@@ -5971,8 +6028,36 @@ export interface components {
          * @enum {integer}
          */
         ExecutionDataPolicy: 0 | 1 | 2;
+        /** @description A file of the user's was created or changed: load it again. */
+        FileChangedEvent: {
+            file: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'file.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         /** @enum {string} */
         FilePurpose: 'Avatar' | 'Import' | 'Artifact' | 'Attachment';
+        /** @description A file of the user's is gone for the user: deleted. */
+        FileRemovedEvent: {
+            file: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'file.removed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         FileResponse: {
             /**
              * Format: uuid
@@ -6174,6 +6259,25 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        ItemChangedData: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its concurrency stamp after the change; absent when it has none. Equal to the stamp held: the change is known already.
+             */
+            stamp?: string | null;
+        };
+        ItemRemovedData: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            id: string;
+        };
         JsonNode: {
             options?: components['schemas']['JsonNodeOptions'];
             parent?: components['schemas']['JsonNode'];
@@ -6206,6 +6310,34 @@ export interface components {
         };
         /** @enum {string} */
         NoteAccess: 'Read' | 'Edit' | 'Owner';
+        /** @description A note the user may read was created or changed: load it again. */
+        NoteChangedEvent: {
+            note: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'note.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
+        /** @description A note the user may read is gone for the user: deleted, or no longer shared with them. */
+        NoteRemovedEvent: {
+            note: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'note.removed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         NoteRequest: {
             /** @description Empty: the text's first line. */
             title?: string | null;
@@ -6282,6 +6414,20 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description A notification of the user's was created or changed: load it again. */
+        NotificationChangedEvent: {
+            notification: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'notification.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         /** @description A new notification for the user, whole: the bell merges it in with no request. */
         NotificationCreatedEvent: {
             notification: components['schemas']['NotificationResponse'];
@@ -6307,6 +6453,20 @@ export interface components {
              * @description How many in the inbox are unread.
              */
             unread: number;
+        };
+        /** @description A notification of the user's is gone for the user: deleted. */
+        NotificationRemovedEvent: {
+            notification: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'notification.removed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         NotificationResponse: {
             /**
@@ -6372,6 +6532,20 @@ export interface components {
          * @enum {string}
          */
         PackageAccess: 'Read' | 'Owner';
+        /** @description A package the user may read was created or changed: load it again. */
+        PackageChangedEvent: {
+            package: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'package.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         PackageConnection: {
             name: string;
             provider?: string | null;
@@ -6387,6 +6561,20 @@ export interface components {
             version: number;
             /** @description Connections the caller has no match for: create them (or edit the workflows) before turning them on. */
             missingConnections: components['schemas']['PackageConnection'][];
+        };
+        /** @description A package the user may read is gone for the user: deleted, or no longer shared with them. */
+        PackageRemovedEvent: {
+            package: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'package.removed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         PackageRequest: {
             /** @description Its name. */
@@ -6410,12 +6598,19 @@ export interface components {
             expectedStamp?: string | null;
         };
         PackageResponse: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The package's id.
+             */
             id: string;
+            /** @description Its name. */
             name: string;
+            /** @description One or two sentences for its card. */
             summary: string;
+            /** @description Markdown; render it without raw HTML. */
             readme: string;
             visibility: components['schemas']['PackageVisibility'];
+            /** @description The author's tags. */
             tags: string[];
             /**
              * Format: int32
@@ -6603,7 +6798,24 @@ export interface components {
             | components['schemas']['NotificationCreatedEvent']
             | components['schemas']['ConnectionReauthRequiredEvent']
             | components['schemas']['DiscordGatewayFailedEvent']
-            | components['schemas']['ImpersonationStartedEvent'];
+            | components['schemas']['ImpersonationStartedEvent']
+            | components['schemas']['NoteChangedEvent']
+            | components['schemas']['NoteRemovedEvent']
+            | components['schemas']['PackageChangedEvent']
+            | components['schemas']['PackageRemovedEvent']
+            | components['schemas']['WorkflowChangedEvent']
+            | components['schemas']['WorkflowRemovedEvent']
+            | components['schemas']['FileChangedEvent']
+            | components['schemas']['FileRemovedEvent']
+            | components['schemas']['SessionChangedEvent']
+            | components['schemas']['SessionRemovedEvent']
+            | components['schemas']['ApiClientChangedEvent']
+            | components['schemas']['ApiClientRemovedEvent']
+            | components['schemas']['ConnectionChangedEvent']
+            | components['schemas']['ConnectionRemovedEvent']
+            | components['schemas']['NotificationChangedEvent']
+            | components['schemas']['NotificationRemovedEvent']
+            | components['schemas']['UserChangedEvent'];
         RefreshRequest: {
             refreshToken: string;
         };
@@ -6744,6 +6956,34 @@ export interface components {
              */
             retryAfterSeconds?: number | null;
         };
+        /** @description A session of the user's was created or changed: load it again. */
+        SessionChangedEvent: {
+            session: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'session.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
+        /** @description A session of the user's is gone for the user: deleted. */
+        SessionRemovedEvent: {
+            session: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'session.removed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         /** @description A signed-in device. Secrets (the refresh token hash) never leave the server. */
         SessionResponse: {
             /** Format: uuid */
@@ -6829,6 +7069,20 @@ export interface components {
             /** @description A new username, checked as at registration; the old one becomes free. */
             username?: string | null;
         };
+        /** @description The user's profile changed (name, user name, picture, time zone): load it again. */
+        UserChangedEvent: {
+            user: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'user.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         /** @description Permissions granted to one user on one resource. */
         UserPermissionGrantResponse: {
             /** @description The resource. */
@@ -6892,10 +7146,38 @@ export interface components {
         };
         /** @enum {string} */
         WebhookRespondMode: 'Immediately' | 'OnFinish' | 'ByBlock';
+        /** @description A workflow of a package the user may read was created or changed: load it again. */
+        WorkflowChangedEvent: {
+            workflow: components['schemas']['ItemChangedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'workflow.changed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         WorkflowImportResponse: {
             workflow: components['schemas']['WorkflowResponse'];
             /** @description The program matches the hash the file states (false: edited after export). */
             intact: boolean;
+        };
+        /** @description A workflow of a package the user may read is gone for the user: deleted, or no longer shared with them. */
+        WorkflowRemovedEvent: {
+            workflow: components['schemas']['ItemRemovedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'workflow.removed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         WorkflowResponse: {
             /**

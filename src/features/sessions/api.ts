@@ -8,6 +8,12 @@ import { api, request } from '@shared/api/client';
 import { cursorPage, cursorPages, removeItem } from '@shared/api/paged-list';
 import { endSession } from '@shared/api/session-provider';
 import type { Session } from '@shared/api/types';
+import {
+    changedItemOf,
+    realtimeRule,
+    removedIdOf,
+    type RealtimeRules,
+} from '@shared/api/realtime-rules';
 
 export const sessionKeys = {
     all: ['sessions'] as const,
@@ -65,3 +71,38 @@ export const revokeAllSessionsMutation = () =>
         mutationFn: () => request(api.DELETE('/api/v1/sessions')),
         onSuccess: () => endSession(),
     });
+
+/**
+ * A sign-in on another device shows in the list, asked again; a session
+ * ended elsewhere leaves it, with no request.
+ */
+export const sessionRealtime: RealtimeRules = {
+    events: {
+        'session.changed': realtimeRule({
+            parse: (e) => changedItemOf(e.session),
+            apply: (_, queryClient) =>
+                void queryClient.invalidateQueries({
+                    queryKey: sessionKeys.mine(),
+                }),
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({
+                    queryKey: sessionKeys.all,
+                }),
+        }),
+        'session.removed': realtimeRule({
+            parse: (e) => removedIdOf(e.session),
+            apply: (id, queryClient) =>
+                removeItem<Session>(
+                    queryClient,
+                    sessionKeys.mine(),
+                    id,
+                    (session) => session.id
+                ),
+            fallback: (queryClient) =>
+                void queryClient.invalidateQueries({
+                    queryKey: sessionKeys.all,
+                }),
+        }),
+    },
+    keys: [sessionKeys.all],
+};

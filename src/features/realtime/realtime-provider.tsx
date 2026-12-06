@@ -81,8 +81,19 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
     let failures = 0;
     let wanted = false;
 
+    // What the app's pages show; the server allows only those the token may have.
     const wantedIntents = () =>
-        props.intents ?? ['blocks', 'connections', 'notifications'];
+        props.intents ?? [
+            'blocks',
+            'connections',
+            'notifications',
+            'notes',
+            'workflows',
+            'files',
+            'login',
+            'api_clients',
+            'account',
+        ];
 
     const dispatch = (event: RealtimeEventData) => {
         for (const key of [event.type, '*'])

@@ -5,6 +5,12 @@ import {
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
 import type { ApiClientInput } from '@shared/api/types';
+import {
+    changedItemOf,
+    realtimeRule,
+    removedIdOf,
+    type RealtimeRules,
+} from '@shared/api/realtime-rules';
 
 export const apiClientKeys = {
     all: ['api-clients'] as const,
@@ -44,3 +50,23 @@ export const deleteApiClientMutation = (queryClient: QueryClient) =>
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: apiClientKeys.all }),
     });
+
+const refreshApiClients = (queryClient: QueryClient) =>
+    void queryClient.invalidateQueries({ queryKey: apiClientKeys.all });
+
+/** An API client made, changed or deleted elsewhere: the list is asked again. */
+export const apiClientRealtime: RealtimeRules = {
+    events: {
+        'api_client.changed': realtimeRule({
+            parse: (e) => changedItemOf(e.apiClient),
+            apply: (_, queryClient) => refreshApiClients(queryClient),
+            fallback: refreshApiClients,
+        }),
+        'api_client.removed': realtimeRule({
+            parse: (e) => removedIdOf(e.apiClient),
+            apply: (_, queryClient) => refreshApiClients(queryClient),
+            fallback: refreshApiClients,
+        }),
+    },
+    keys: [apiClientKeys.all],
+};

@@ -16,6 +16,13 @@ import type {
     WorkflowVersion,
 } from '@shared/api/types';
 import { packageKeys } from '@features/packages/api/packages';
+import {
+    changedItemOf,
+    heldAtStamp,
+    realtimeRule,
+    removedIdOf,
+    type RealtimeRules,
+} from '@shared/api/realtime-rules';
 
 // Workflows: always in one of the caller's packages (the list of a
 // package's workflows is packageWorkflowsQuery, under its package).
@@ -218,3 +225,54 @@ export const importWorkflowMutation = (queryClient: QueryClient) =>
             ]);
         },
     });
+
+// The workflow lists of packages, and the caller's packages (their counts):
+// a workflow event does not name its package.
+const refreshWorkflowLists = (queryClient: QueryClient) => {
+    void queryClient.invalidateQueries({
+        queryKey: packageKeys.all,
+        predicate: (query) => query.queryKey.includes('workflows'),
+    });
+    void queryClient.invalidateQueries({ queryKey: packageKeys.mine() });
+};
+
+/**
+ * A workflow changed elsewhere (its program, its name, turned on or off, a
+ * version restored): its details and the workflow lists are asked again,
+ * unless this tab holds it at that stamp already. A workflow gone leaves
+ * the cache. After a reconnect the workflows are asked again.
+ */
+export const workflowRealtime: RealtimeRules = {
+    events: {
+        'workflow.changed': realtimeRule({
+            parse: (e) => changedItemOf(e.workflow),
+            apply: (item, queryClient) => {
+                if (
+                    heldAtStamp(queryClient, workflowKeys.detail(item.id), item)
+                )
+                    return;
+                void queryClient.invalidateQueries({
+                    queryKey: workflowKeys.detail(item.id),
+                });
+                refreshWorkflowLists(queryClient);
+            },
+            fallback: (queryClient) => {
+                void queryClient.invalidateQueries({
+                    queryKey: workflowKeys.all,
+                });
+                refreshWorkflowLists(queryClient);
+            },
+        }),
+        'workflow.removed': realtimeRule({
+            parse: (e) => removedIdOf(e.workflow),
+            apply: (id, queryClient) => {
+                queryClient.removeQueries({
+                    queryKey: workflowKeys.detail(id),
+                });
+                refreshWorkflowLists(queryClient);
+            },
+            fallback: refreshWorkflowLists,
+        }),
+    },
+    keys: [workflowKeys.all],
+};
