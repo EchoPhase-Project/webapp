@@ -617,7 +617,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -640,6 +643,24 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1370,7 +1391,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1405,6 +1429,15 @@ export interface paths {
                         'application/json': components['schemas']['ErrorBody'];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
                 /** @description Content Too Large */
                 413: {
                     headers: {
@@ -1416,6 +1449,15 @@ export interface paths {
                 };
                 /** @description Unsupported Media Type */
                 415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1963,7 +2005,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1986,6 +2031,24 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3717,6 +3780,15 @@ export interface paths {
                         'application/json': components['schemas']['RunStartedResponse'];
                     };
                 };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
                 /** @description Unauthorized */
                 401: {
                     headers: {
@@ -3728,6 +3800,24 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4257,7 +4347,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path: {
                     id: string;
                 };
@@ -4291,6 +4384,24 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4844,7 +4955,10 @@ export interface paths {
                     /** @description The package it goes in; absent: a new package of its own. */
                     packageId?: string;
                 };
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -4881,6 +4995,24 @@ export interface paths {
                         'application/json': components['schemas']['ErrorBody'];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
             };
         };
         delete?: never;
@@ -4902,7 +5034,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -4945,6 +5080,24 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5016,7 +5169,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path: {
                     id: string;
                 };
@@ -5050,6 +5206,24 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5247,6 +5421,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdjustAckPayload: Record<string, never>;
+        AdjustPayload: {
+            /** @description The intent names to receive from now on; empty: none. */
+            intents: string[];
+        };
         ApiClientClaims: {
             permissions?: {
                 [key: string]: string[];
@@ -5365,10 +5544,109 @@ export interface components {
             /** Format: int32 */
             delayMs: number;
         };
+        BlockRunBlockFailedData: {
+            /**
+             * Format: uuid
+             * @description The run.
+             */
+            runId: string;
+            /**
+             * Format: int32
+             * @description The block that failed.
+             */
+            blockId: number;
+            /** @description The kind of error. */
+            errorType: string;
+            /** @description What went wrong, in English. */
+            message: string;
+        };
+        /** @description A block of a running run failed; the run may stop or go on (a skipped block). */
+        BlockRunBlockFailedEvent: {
+            run: components['schemas']['BlockRunBlockFailedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'block_run.block_failed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
+        BlockRunCompletedData: {
+            /**
+             * Format: uuid
+             * @description The run.
+             */
+            runId: string;
+            /** @description How it ended: succeeded, failed, cancelled, timedOut or interrupted. */
+            status: string;
+            /**
+             * Format: int64
+             * @description How long it ran; null when it did not start.
+             */
+            durationMs?: number | null;
+            /**
+             * Format: int32
+             * @description How many errors it had; null when unknown.
+             */
+            errorCount?: number | null;
+        };
+        /** @description A run of the user's is done: the run lists patch its row from this. */
+        BlockRunCompletedEvent: {
+            run: components['schemas']['BlockRunCompletedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'block_run.completed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         BlockRunDetailsResponse: {
             run: components['schemas']['BlockRunResponse'];
             /** @description Until it expires: its output, variables and errors, as the runner wrote them. */
             result?: unknown;
+        };
+        BlockRunProgressData: {
+            /**
+             * Format: uuid
+             * @description The run.
+             */
+            runId: string;
+            /**
+             * Format: int32
+             * @description Blocks run so far.
+             */
+            steps: number;
+            /**
+             * Format: int32
+             * @description The block just finished.
+             */
+            blockId: number;
+            /** @description Its type. */
+            blockType: string;
+        };
+        /**
+         * @description Where a running run is: steps so far and the block just finished. At
+         *     most four a second; a preview, not kept in the event log (no id).
+         */
+        BlockRunProgressEvent: {
+            run: components['schemas']['BlockRunProgressData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'block_run.progress';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         BlockRunResponse: {
             /**
@@ -5441,6 +5719,29 @@ export interface components {
             /** @description Whether a next page exists (nextCursor is not null). */
             readonly hasMore: boolean;
         };
+        BlockRunStartedData: {
+            /**
+             * Format: uuid
+             * @description The run.
+             */
+            runId: string;
+            /** @description Its status: queued or running. */
+            status: string;
+        };
+        /** @description A run of the user's started. */
+        BlockRunStartedEvent: {
+            run: components['schemas']['BlockRunStartedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'block_run.started';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         /** @description A block type as the editor sees it: what to draw and which form to show. */
         BlockTypeResponse: {
             type: components['schemas']['BlockTypes'];
@@ -5475,6 +5776,20 @@ export interface components {
              * @description Seconds until it expires.
              */
             expires_in: number;
+        };
+        /** @description A connection of the user's needs to be signed in again (its token was refused). */
+        ConnectionReauthRequiredEvent: {
+            connection: components['schemas']['ConnectionSummary'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'connection.reauth_required';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         /** @description A connected account; token material never leaves the server. */
         ConnectionResponse: {
@@ -5525,6 +5840,28 @@ export interface components {
              */
             updatedAt: string;
         };
+        ConnectionSummary: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            name: string;
+            authType: string;
+            status: string;
+            /** Format: uuid */
+            oAuthAppId?: string | null;
+            externalAccountId?: string | null;
+            externalLogin?: string | null;
+            scopes: string[];
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** Format: date-time */
+            lastValidatedAt?: string | null;
+            lastError?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         CreateApiClientRequest: {
             /** @description Display name, e.g. the bot or server it runs on. */
             name: string;
@@ -5541,6 +5878,8 @@ export interface components {
             /** @description The secret; it cannot be read again. */
             clientSecret: string;
         };
+        DisconnectAckPayload: Record<string, never>;
+        DisconnectPayload: Record<string, never>;
         /** @description An open gateway connection. */
         DiscordGatewayConnectionResponse: {
             /**
@@ -5548,6 +5887,36 @@ export interface components {
              * @description Its id, to close it.
              */
             connectionId: string;
+        };
+        DiscordGatewayFailedData: {
+            /**
+             * Format: uuid
+             * @description The connection.
+             */
+            connectionId: string;
+            /** @description Its name. */
+            connection: string;
+            /**
+             * Format: int32
+             * @description Discord's close code; null when the socket dropped.
+             */
+            closeCode?: number | null;
+            /** @description What happened, in English. */
+            message: string;
+        };
+        /** @description The Discord gateway of a connection of the user's closed with an error. */
+        DiscordGatewayFailedEvent: {
+            gateway: components['schemas']['DiscordGatewayFailedData'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'discord_gateway.failed';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         DiscordUserGuildsResponseDto: {
             id: string;
@@ -5587,6 +5956,15 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ErrorCodes: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+        ErrorPayload: {
+            code: components['schemas']['ErrorCodes'];
+            message: string;
         };
         /**
          * Format: int32
@@ -5661,6 +6039,54 @@ export interface components {
              */
             expiresAt?: string | null;
         };
+        HandshakeAckPayload: {
+            /** Format: double */
+            heartbeatInterval: number;
+            intents: string[];
+            /** @description The shard pool the connection is in; null: shared. */
+            shardPool?: string | null;
+            /**
+             * @description The events since the client's last one cannot be replayed (too old,
+             *     too many, or the log failed): the client refreshes what it holds,
+             *     then goes on from EchoPhase.WebSockets.Processors.Payloads.HandshakeAckPayload.Cursor.
+             */
+            resync: boolean;
+            /**
+             * Format: uuid
+             * @description Where the client stands now, as an event id: its last event id until
+             *     it handles one, when it has none (a first connect, a resync). Null:
+             *     the server keeps no event log.
+             */
+            cursor?: string | null;
+        };
+        HandshakePayload: {
+            /** @description Intent names to receive, e.g. ["blocks", "connections"]; omitted: keep the current ones. */
+            intents?: string[] | null;
+            /**
+             * @description A shard pool to join (letters, digits, '.', '_', '-'; up to 64):
+             *     each event goes to one connection of the pool, not to all. Omitted:
+             *     shared, every event (or, on a second handshake, the pool stays).
+             */
+            shardPool?: string | null;
+            /**
+             * Format: uuid
+             * @description The id of the last event the client handled, on a reconnect: the
+             *     server sends what came after it (EchoPhase.WebSockets.Constants.OpCodes.Replay) or
+             *     answers resync. Omitted: a first connect, nothing replayed. A shard
+             *     pool gets no replay.
+             */
+            lastEventId?: string | null;
+        };
+        ImpersonationNotice: {
+            /** Format: uuid */
+            impersonationId: string;
+            /** Format: uuid */
+            actorId: string;
+            actorUserName?: string | null;
+            reason: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         /** @description An impersonation the caller took part in, as actor or as target. */
         ImpersonationResponse: {
             /**
@@ -5700,6 +6126,20 @@ export interface components {
              * @description The last change.
              */
             updatedAt: string;
+        };
+        /** @description Someone started acting as the user. */
+        ImpersonationStartedEvent: {
+            impersonation: components['schemas']['ImpersonationNotice'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'impersonation.started';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
         };
         /** @description A started impersonation; its token is returned only here. */
         ImpersonationStartedResponse: {
@@ -5842,6 +6282,20 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description A new notification for the user, whole: the bell merges it in with no request. */
+        NotificationCreatedEvent: {
+            notification: components['schemas']['NotificationResponse'];
+            /**
+             * @description The event's type. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            type: 'notification.created';
+            /**
+             * Format: uuid
+             * @description The event's id in the event log (UUIDv7), for a resume after a reconnect; absent on events that are not logged (block_run.progress).
+             */
+            id?: string;
+        };
         /** @description A page of notifications, as every list's page, with the inbox's unread count. */
         NotificationInboxResponse: {
             /** @description The newest notifications first. */
@@ -5908,6 +6362,11 @@ export interface components {
             /** @description A text for the developer; often none. */
             error_description?: string | null;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        OpCodes: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 65535;
         /**
          * @description What a user may do with a package.
          * @enum {string}
@@ -6135,6 +6594,16 @@ export interface components {
              */
             ttlSeconds?: number | null;
         };
+        /** @description Any event the gateway sends; `type` tells which. */
+        RealtimeEvent:
+            | components['schemas']['BlockRunStartedEvent']
+            | components['schemas']['BlockRunCompletedEvent']
+            | components['schemas']['BlockRunProgressEvent']
+            | components['schemas']['BlockRunBlockFailedEvent']
+            | components['schemas']['NotificationCreatedEvent']
+            | components['schemas']['ConnectionReauthRequiredEvent']
+            | components['schemas']['DiscordGatewayFailedEvent']
+            | components['schemas']['ImpersonationStartedEvent'];
         RefreshRequest: {
             refreshToken: string;
         };
@@ -6153,6 +6622,16 @@ export interface components {
             username: string;
             password: string;
             timeZone?: string | null;
+        };
+        /**
+         * @description Events a reconnecting client missed, oldest first, each exactly as it
+         *     was sent (with its id). Sent after the handshake ack, before live
+         *     events; some may be ones the client has (the replay starts a little
+         *     early), and it drops those by id.
+         */
+        ReplayPayload: {
+            /** @description The missed events, oldest first, each as it was sent (with its id). */
+            events: components['schemas']['RealtimeEvent'][];
         };
         RestoreWorkflowRequest: {
             /**
