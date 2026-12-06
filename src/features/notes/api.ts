@@ -7,6 +7,11 @@ import {
 } from '@tanstack/solid-query';
 import { cursorPage, cursorPages } from '@shared/api/paged-list';
 import { api, request } from '@shared/api/client';
+import {
+    IdempotentMeta,
+    idempotencyHeader,
+    type IdempotentVariables,
+} from '@shared/api/idempotency';
 import type { Note, NoteInput, NoteShare } from '@shared/api/types';
 import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
 import { notificationKindOf } from './note-events';
@@ -82,8 +87,17 @@ function gone(queryClient: QueryClient, id: string) {
 export const createNoteMutation = (queryClient: QueryClient) =>
     mutationOptions({
         mutationKey: [...noteKeys.all, 'create'] as const,
-        mutationFn: (body: NoteInput) =>
-            request<Note>(api.POST('/api/v1/notes', { body })),
+        meta: IdempotentMeta,
+        mutationFn: ({
+            idempotencyKey,
+            ...body
+        }: NoteInput & IdempotentVariables) =>
+            request<Note>(
+                api.POST('/api/v1/notes', {
+                    params: { header: idempotencyHeader({ idempotencyKey }) },
+                    body,
+                })
+            ),
         onSuccess: (note) => saved(queryClient, note),
     });
 

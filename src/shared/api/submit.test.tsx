@@ -5,6 +5,11 @@ import { mutationOptions, type QueryClient } from '@tanstack/solid-query';
 import { withSession } from '@shared/testing/render-page';
 import { ApiError } from './client';
 import { FORM } from './errors';
+import {
+    fingerprintOf,
+    IdempotentMeta,
+    type IdempotentVariables,
+} from './idempotency';
 import { sessionClient } from './session-provider';
 import { createSubmit } from './submit';
 
@@ -262,5 +267,102 @@ describe('createSubmit.mutation', () => {
         expect(submit.errors('a')[FORM]).toHaveLength(1);
         expect(submit.errors('b')).toEqual({});
         expect(submit.errors()).toEqual({});
+    });
+});
+
+describe('createSubmit with an idempotent description', () => {
+    type Input = { title: string } & IdempotentVariables;
+
+    /** A create whose answers the test picks; it records the keys sent. */
+    function withCreate(answers: (() => Promise<Note>)[]) {
+        const keys: (string | undefined)[] = [];
+        const create = (queryClient: QueryClient) =>
+            mutationOptions({
+                mutationKey: ['notes', 'create'] as const,
+                meta: IdempotentMeta,
+                mutationFn: (v: Input) => {
+                    keys.push(v.idempotencyKey);
+                    return (answers.shift() ?? ok)();
+                },
+                onSuccess: (saved) =>
+                    queryClient.setQueryData(noteKeys.detail(saved.id), saved),
+            });
+        const { submit, run } = withSession(() => {
+            const submit = createSubmit();
+            return { submit, run: submit.mutation(create) };
+        });
+        return { submit, run, keys };
+    }
+
+    const ok = () => Promise.resolve({ id: 'n1', title: 'x' });
+    const fail = (status: number) => () =>
+        Promise.reject(new ApiError([{ code: 'X', message: 'x' }], status));
+
+    it('sends the same key again after a lost answer, a 409 or a 5xx, while the values stay', async () => {
+        const { run, keys } = withCreate([fail(0), fail(409), fail(503), ok]);
+
+        for (let i = 0; i < 4; i++) await run.run({ title: 'x' });
+
+        expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+        expect(new Set(keys).size).toBe(1);
+    });
+
+    it('takes a new key after a success, a refusal, or changed values', async () => {
+        const { run, keys } = withCreate([ok, fail(400), fail(0), ok]);
+
+        await run.run({ title: 'x' }); // success
+        await run.run({ title: 'x' }); // refused
+        await run.run({ title: 'x' }); // lost
+        await run.run({ title: 'y' }); // changed after the lost one
+
+        expect(new Set(keys).size).toBe(4);
+    });
+
+    it('keeps a key per row for runFor', async () => {
+        const { run, keys } = withCreate([fail(0), fail(0), ok, ok]);
+
+        await run.runFor('a', { title: 'x' });
+        await run.runFor('b', { title: 'x' });
+        await run.runFor('a', { title: 'x' });
+        await run.runFor('b', { title: 'x' });
+
+        expect(keys[0]).not.toBe(keys[1]);
+        expect(keys[2]).toBe(keys[0]);
+        expect(keys[3]).toBe(keys[1]);
+    });
+
+    it('sends no key for a description that is not marked', async () => {
+        const seen: unknown[] = [];
+        const { update } = withUpdate((v) => {
+            seen.push(v);
+            return Promise.resolve(v);
+        });
+
+        await update.run({ id: 'n1', title: 'x' });
+
+        expect(seen).toEqual([{ id: 'n1', title: 'x' }]);
+    });
+});
+
+describe('fingerprintOf', () => {
+    it('tells files apart by name, size, type and time', () => {
+        const file = (name: string, text: string, modified = 1) =>
+            new File([text], name, {
+                type: 'text/plain',
+                lastModified: modified,
+            });
+
+        expect(fingerprintOf({ file: file('a', 'x') })).toBe(
+            fingerprintOf({ file: file('a', 'x') })
+        );
+        expect(fingerprintOf({ file: file('a', 'x') })).not.toBe(
+            fingerprintOf({ file: file('b', 'x') })
+        );
+        expect(fingerprintOf({ file: file('a', 'x') })).not.toBe(
+            fingerprintOf({ file: file('a', 'xy') })
+        );
+        expect(fingerprintOf({ file: file('a', 'x', 1) })).not.toBe(
+            fingerprintOf({ file: file('a', 'x', 2) })
+        );
     });
 });

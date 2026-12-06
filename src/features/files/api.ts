@@ -4,6 +4,11 @@ import {
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, multipart, request } from '@shared/api/client';
+import {
+    IdempotentMeta,
+    idempotencyHeader,
+    type IdempotentVariables,
+} from '@shared/api/idempotency';
 import type { FilePurpose, StoredFile } from '@shared/api/types';
 import {
     appendItem,
@@ -49,9 +54,13 @@ export const filesInfiniteQuery = () =>
 export const uploadFileMutation = (queryClient: QueryClient) =>
     mutationOptions({
         mutationKey: [...fileKeys.all, 'upload'] as const,
-        mutationFn: (v: { file: File; purpose?: FilePurpose }) =>
+        meta: IdempotentMeta,
+        mutationFn: (
+            v: { file: File; purpose?: FilePurpose } & IdempotentVariables
+        ) =>
             request<StoredFile>(
                 api.POST('/api/v1/files', {
+                    params: { header: idempotencyHeader(v) },
                     body: multipart({
                         File: v.file,
                         Purpose: v.purpose ?? 'Attachment',

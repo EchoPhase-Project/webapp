@@ -7,6 +7,7 @@ import {
 } from '@tanstack/solid-query';
 import { ApiError } from './client';
 import { groupErrors, type FormErrors } from './errors';
+import { fingerprintOf, isIdempotent } from './idempotency';
 import type { ErrorItem } from './types';
 
 const NoErrors: FormErrors = {};
@@ -27,6 +28,12 @@ type OnFail = (errors: ErrorItem[]) => FormErrors | void;
  * A list whose rows act on their own (a switch per row) saves each row with
  * `runFor(key, …)`: `busy(key)` and `errors(key)` are that row's, so one row
  * that saves or fails leaves the others as they are.
+ *
+ * A description marked `idempotent` gets an Idempotency-Key in its
+ * variables. The key stays while the answer is unknown (the connection
+ * dropped, a server error, the first call still running) and the form sends
+ * the same values: the server then answers the first result rather than
+ * doing it twice. A success, a refusal or changed values get a new key.
  */
 export function createSubmit(fields: readonly string[] = []) {
     // A context hook: here, while the component is made, never in a handler.
@@ -143,19 +150,38 @@ export function createSubmit(fields: readonly string[] = []) {
             () => describe(queryClient),
             () => queryClient
         );
+        const once = isIdempotent(describe(queryClient));
+        // Per run or runFor key: the key of the last submit whose answer is unknown.
+        const open = new Map<string, { values: string; key: string }>();
+
+        const call = (slot: string, variables: TVariables) => async () => {
+            if (!once) return saving.mutateAsync(variables);
+            const values = fingerprintOf(variables);
+            const last = open.get(slot);
+            const key =
+                last?.values === values ? last.key : crypto.randomUUID();
+            open.set(slot, { values, key });
+            try {
+                // An idempotent description's variables are an object with
+                // an optional idempotencyKey (IdempotentVariables).
+                const data = await saving.mutateAsync({
+                    ...(variables as object),
+                    idempotencyKey: key,
+                } as TVariables);
+                open.delete(slot);
+                return data;
+            } catch (e) {
+                if (answered(e)) open.delete(slot);
+                throw e;
+            }
+        };
+
         return {
             run: (
                 variables: TVariables,
                 onOk?: (data: TData) => unknown,
                 onFail?: OnFail
-            ) =>
-                send(
-                    pending,
-                    setErrors,
-                    () => saving.mutateAsync(variables),
-                    onOk,
-                    onFail
-                ),
+            ) => send(pending, setErrors, call('', variables), onOk, onFail),
             runFor: (
                 key: string,
                 variables: TVariables,
@@ -165,7 +191,7 @@ export function createSubmit(fields: readonly string[] = []) {
                 send(
                     aroundKey(key),
                     showKey(key),
-                    () => saving.mutateAsync(variables),
+                    call(`key:${key}`, variables),
                     onOk,
                     onFail
                 ),
@@ -174,3 +200,14 @@ export function createSubmit(fields: readonly string[] = []) {
 
     return { busy, errors, setErrors, pending, mutation };
 }
+
+/**
+ * The server decided (a refusal, 4xx): sending again would be another
+ * submit. Not a lost answer (0), the first call still running (409), or a
+ * server error (5xx): a repeat with the same key is safe.
+ */
+const answered = (e: unknown) =>
+    e instanceof ApiError &&
+    e.status >= 400 &&
+    e.status < 500 &&
+    e.status !== 409;

@@ -7,6 +7,11 @@ import {
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
+import {
+    IdempotentMeta,
+    idempotencyHeader,
+    type IdempotentVariables,
+} from '@shared/api/idempotency';
 import type {
     BlockRun,
     BlockRunDetails,
@@ -104,10 +109,20 @@ export const runQuery = (runId: string) =>
 export const runWorkflowMutation = (queryClient: QueryClient) =>
     mutationOptions({
         mutationKey: [...runKeys.all, 'start'] as const,
-        mutationFn: (v: { id: string; packageId: string; input?: unknown }) =>
+        meta: IdempotentMeta,
+        mutationFn: (
+            v: {
+                id: string;
+                packageId: string;
+                input?: unknown;
+            } & IdempotentVariables
+        ) =>
             request<RunStarted>(
                 api.POST('/api/v1/workflows/{id}/runs', {
-                    params: { path: { id: v.id } },
+                    params: {
+                        path: { id: v.id },
+                        header: idempotencyHeader(v),
+                    },
                     body: { input: v.input },
                 })
             ),

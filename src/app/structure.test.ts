@@ -42,6 +42,28 @@ const sources = import.meta.glob<string>(
     { query: '?raw', import: 'default', eager: true }
 );
 
+// The generated contract, for the operations that take an Idempotency-Key.
+const schema = Object.values(
+    import.meta.glob<string>('/src/shared/api/schema.d.ts', {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+    })
+)[0];
+
+/** The paths whose POST takes an Idempotency-Key ([Idempotent] on the server). */
+function idempotentPaths(): string[] {
+    const paths: string[] = [];
+    let path = '';
+    for (const line of schema.split('\n')) {
+        const named = /^ {4}'(\/api\/[^']+)': \{$/.exec(line);
+        if (named) path = named[1];
+        if (line.includes("'Idempotency-Key'?: string") && path)
+            paths.push(path);
+    }
+    return paths;
+}
+
 // Every stylesheet as text.
 const styles = import.meta.glob<string>('/src/**/*.scss', {
     query: '?raw',
@@ -74,6 +96,28 @@ describe('the API layer', () => {
             if (!text.includes('...cursorPages')) continue;
             expect(text, file).toMatch(/cursorPage\(/);
             expect(text, file).not.toMatch(/\b(after|After):\s*pageParam/);
+        }
+    });
+
+    it('sends an Idempotency-Key with every action the server runs once per key', () => {
+        const paths = idempotentPaths();
+        expect(paths).toContain('/api/v1/notes');
+        for (const [file, text] of Object.entries(sources)) {
+            if (!file.includes('/api') || file.endsWith('.test.ts')) continue;
+            for (const path of paths) {
+                const at = text.indexOf(`api.POST('${path}'`);
+                if (at < 0) continue;
+                // The call's own lines, up to the next description.
+                const call = text.slice(at, at + 400);
+                expect(call, `${file}: ${path}`).toMatch(/idempotencyHeader\(/);
+                const description = text.slice(
+                    text.lastIndexOf('mutationOptions({', at),
+                    at
+                );
+                expect(description, `${file}: ${path}`).toMatch(
+                    /meta: IdempotentMeta/
+                );
+            }
         }
     });
 

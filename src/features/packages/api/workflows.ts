@@ -4,6 +4,11 @@ import {
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, multipart, request } from '@shared/api/client';
+import {
+    IdempotentMeta,
+    idempotencyHeader,
+    type IdempotentVariables,
+} from '@shared/api/idempotency';
 import type {
     Workflow,
     WorkflowImport,
@@ -185,9 +190,13 @@ export const workflowExportUrl = (id: string, version?: number) =>
 export const importWorkflowMutation = (queryClient: QueryClient) =>
     mutationOptions({
         mutationKey: [...workflowKeys.all, 'import'] as const,
-        mutationFn: (v: { file: File; packageId?: string }) =>
+        meta: IdempotentMeta,
+        mutationFn: (
+            v: { file: File; packageId?: string } & IdempotentVariables
+        ) =>
             request<WorkflowImport>(
                 api.POST('/api/v1/workflows/import/file', {
+                    params: { header: idempotencyHeader(v) },
                     body: multipart({
                         File: v.file,
                         PackageId: v.packageId || undefined,

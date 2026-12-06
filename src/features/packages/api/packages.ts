@@ -6,6 +6,11 @@ import {
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
+import {
+    IdempotentMeta,
+    idempotencyHeader,
+    type IdempotentVariables,
+} from '@shared/api/idempotency';
 import type {
     PackageContent,
     PackageInput,
@@ -349,14 +354,20 @@ export const publishPackageVersionMutation = (queryClient: QueryClient) =>
 export const installPackageMutation = (queryClient: QueryClient) =>
     mutationOptions({
         mutationKey: [...packageKeys.all, 'install'] as const,
-        mutationFn: (v: {
-            id: string;
-            version?: number;
-            connections: Record<string, string>;
-        }) =>
+        meta: IdempotentMeta,
+        mutationFn: (
+            v: {
+                id: string;
+                version?: number;
+                connections: Record<string, string>;
+            } & IdempotentVariables
+        ) =>
             request<PackageInstall>(
                 api.POST('/api/v1/workflow-packages/{id}/install', {
-                    params: { path: { id: v.id } },
+                    params: {
+                        path: { id: v.id },
+                        header: idempotencyHeader(v),
+                    },
                     body: { version: v.version, connections: v.connections },
                 })
             ),

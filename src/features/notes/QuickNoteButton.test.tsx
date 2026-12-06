@@ -55,6 +55,49 @@ describe('QuickNoteButton', () => {
         expect(api.calls('GET /api/v1/notes')).toHaveLength(2);
     });
 
+    it('saves again with the same Idempotency-Key after a lost answer', async () => {
+        let lost = true;
+        const api = fakeApi({
+            ...signedIn,
+            'GET /api/v1/notes': () =>
+                json(200, { data: [], nextCursor: null }),
+            'POST /api/v1/notes': () => {
+                if (lost) {
+                    lost = false;
+                    throw new TypeError('Failed to fetch');
+                }
+                return json(201, note('n2', 'Idea'));
+            },
+        });
+
+        renderPage(() => <QuickNoteButton />);
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'New note' })
+        );
+        fireEvent.input(screen.getByLabelText('Title (optional)'), {
+            target: { value: 'Idea' },
+        });
+        const save = screen.getByRole('button', { name: 'Save' });
+        fireEvent.click(save);
+        await waitFor(() =>
+            expect(api.calls('POST /api/v1/notes')).toHaveLength(1)
+        );
+        await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
+        fireEvent.click(save);
+        await waitFor(() =>
+            expect(api.calls('POST /api/v1/notes')).toHaveLength(2)
+        );
+
+        const [first, second] = api.calls('POST /api/v1/notes');
+        const key = first.headers.get('Idempotency-Key');
+        expect(key).toMatch(/^[0-9a-f-]{36}$/);
+        expect(second.headers.get('Idempotency-Key')).toBe(key);
+        // The key goes in the header only, not in the note.
+        expect(await second.clone().json()).not.toHaveProperty(
+            'idempotencyKey'
+        );
+    });
+
     it('sends no request of its own without a user', async () => {
         const api = fakeApi({
             'GET /api/v1/auth/me': () => json(401),
