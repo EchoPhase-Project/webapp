@@ -216,6 +216,16 @@ apply.
   cases.
 - If only events write some data (the live entries of runs), remove that
   data in `resync`.
+- The server sends `<noun>.changed` (the id and the stamp) and
+  `<noun>.removed` (the id) when an item changes. Parse them with
+  `changedItemOf` and `removedIdOf` from `shared/api/realtime-rules.ts`.
+- In the rule for `<noun>.changed`, do nothing if `heldAtStamp` is true.
+  Then this tab saved the change, and its cache is current. Otherwise,
+  invalidate the details and the lists of the item.
+- In the rule for `<noun>.removed`, remove the details of the item. Remove
+  the item from its list with `removeItem`, or invalidate the list.
+  `src/app/realtime-rules.test.ts` fails if a change event of the contract
+  has no rule.
 - For a reaction on the screen (a notice, an announcement), use
   `useRealtimeEvent` in the component. Do not change the cache there.
 - Test a rule with `fakeRealtimeFeed()` from
