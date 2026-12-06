@@ -107,6 +107,9 @@ The full rules are in [data.md](docs/contributing/data.md) and
   `src/app/structure.test.ts` has a short list.
 - To send a file, use `multipart(fields)`. Do not write `as unknown as` for
   a body.
+- If the contract gives an action the `Idempotency-Key` header, add
+  `meta: IdempotentMeta` and send `idempotencyHeader(v)`. `createSubmit`
+  gives the key.
 - If a description needs a different `staleTime`, set it in the
   description.
 - Show the states of a read with `QueryState` from `@shared/ui/QueryState`:

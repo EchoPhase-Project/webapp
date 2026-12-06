@@ -63,6 +63,13 @@ server contract. Do not write a response type manually in `types.ts`.
 - To send a file, make the body with `multipart({ File: file })`. The
   contract types a multipart body as an object of strings. Thus, `multipart`
   keeps the only cast in one location.
+- If the contract gives an action the `Idempotency-Key` header, add
+  `meta: IdempotentMeta` to its description. Add `IdempotentVariables` to
+  the variables, and send `params: { header: idempotencyHeader(v) }`.
+  `createSubmit` then gives each submit a key. If the answer of a submit is
+  lost and the user sends the same values again, the key stays the same.
+  Thus, the server does the action only one time.
+  `src/app/structure.test.ts` fails if such a call sends no key.
 
 ## Reads
 
