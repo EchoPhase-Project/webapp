@@ -1,7 +1,8 @@
-import { Show, type Accessor, type JSX } from 'solid-js';
+import { createUniqueId, Show, type Accessor, type JSX } from 'solid-js';
 import type { PagedList } from '@shared/api/paged-list';
 import { useI18n } from '@shared/i18n/i18n-context';
 import Button from '@shared/ui/Button';
+import Select from '@shared/ui/forms/Select';
 import LoadError from '@shared/ui/LoadError';
 import { DataState } from '@shared/ui/QueryState';
 import { createPagination, type PageMode } from './pagination';
@@ -15,8 +16,9 @@ import './paginated.scss';
  * as `LoadError` in place of the list, the `empty` text. A failed next page
  * shows under the items, which stay. Mode `more` adds "Show more" (with
  * `auto`, also as the end comes in view); mode `pages` shows one page with
- * "Previous" and "Next" (see createPagination). One live region says what
- * came.
+ * "Previous" and "Next" (see createPagination); a list that knows how many
+ * pages it has (createLocalPages) also says "Page 2 of 5", as a choice of
+ * page. One live region says what came.
  */
 export default function Paginated<T>(props: {
     list: PagedList<T>;
@@ -47,6 +49,15 @@ export default function Paginated<T>(props: {
     // with a placeholder) still gives its rows their loading form.
     // eslint-disable-next-line solid/reactivity
     const ownLoad = !props.list.loaded();
+    const pageSelect = createUniqueId();
+    const pageChoices = (count: number) =>
+        Array.from({ length: count }, (_, i) => ({
+            value: String(i + 1),
+            label: t('ui.page_of', 'Page {page} of {count}', {
+                page: i + 1,
+                count,
+            }),
+        }));
     return (
         <div
             class={['paginated', props.class].filter(Boolean).join(' ')}
@@ -111,11 +122,30 @@ export default function Paginated<T>(props: {
                         >
                             {t('ui.previous', 'Previous')}
                         </Button>
-                        <span class="paginated-page">
-                            {t('ui.page', 'Page {page}', {
-                                page: pages.page(),
-                            })}
-                        </span>
+                        <Show
+                            when={pages.pageCount()}
+                            fallback={
+                                <span class="paginated-page">
+                                    {t('ui.page', 'Page {page}', {
+                                        page: pages.page(),
+                                    })}
+                                </span>
+                            }
+                        >
+                            {(count) => (
+                                <div class="paginated-choice">
+                                    <Select
+                                        id={pageSelect}
+                                        label={t('ui.go_to_page', 'Go to page')}
+                                        value={String(pages.page())}
+                                        options={pageChoices(count())}
+                                        onChange={(page) =>
+                                            pages.goTo(Number(page))
+                                        }
+                                    />
+                                </div>
+                            )}
+                        </Show>
                         <Button
                             variant="ghost"
                             disabled={!pages.hasNext()}

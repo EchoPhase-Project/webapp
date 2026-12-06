@@ -41,5 +41,7 @@ export function createLocalPages<T>(
             if (loadedPages() < total()) setCount(loadedPages() + 1);
         },
         retry: () => {},
+        pageCount: total,
+        loadTo: (page) => setCount(Math.min(total(), Math.max(1, page + 1))),
     };
 }

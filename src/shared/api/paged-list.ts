@@ -135,6 +135,13 @@ export interface PagedList<T> {
     retrying: Accessor<boolean>;
     loadMore: () => void;
     retry: () => void;
+    /**
+     * How many pages there are in all, when it is known: a list whole on
+     * the client. A list from the server has cursors, no total.
+     */
+    pageCount?: Accessor<number>;
+    /** Loads the pages up to this one (from 0), when they can be reached at once. */
+    loadTo?: (page: number) => void;
 }
 
 /**

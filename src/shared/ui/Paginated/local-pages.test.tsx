@@ -65,10 +65,32 @@ describe('createLocalPages', () => {
         expect(shown()).toEqual(['item7']);
         expect(
             document.querySelector('.paginated > [role=status]')?.textContent
-        ).toBe('Page 3');
+        ).toBe('Page 3 of 3');
         fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
 
         expect(shown()).toEqual(['item4', 'item5', 'item6']);
+    });
+
+    it('mode pages: says "Page 1 of 3", and goes to a page chosen', async () => {
+        const { shown, setItems } = renderLocal({ mode: 'pages' });
+        const choice = screen.getByLabelText<HTMLSelectElement>('Go to page');
+        expect(choice.selectedOptions[0].textContent).toBe('Page 1 of 3');
+
+        fireEvent.change(choice, { target: { value: '3' } });
+
+        expect(shown()).toEqual(['item7']);
+        expect(document.activeElement?.textContent).toBe('item7');
+        expect(
+            document.querySelector('.paginated > [role=status]')?.textContent
+        ).toBe('Page 3 of 3');
+        expect(choice.selectedOptions[0].textContent).toBe('Page 3 of 3');
+        // Back to the first, past the page between: no request, no wait.
+        fireEvent.change(choice, { target: { value: '1' } });
+        expect(shown()).toEqual(['item1', 'item2', 'item3']);
+        // The count follows the items.
+        setItems(named(13));
+        expect(choice.options).toHaveLength(5);
+        await expectNoA11yViolations();
     });
 
     it('keeps the page when an item goes, and moves back when its page is gone', () => {

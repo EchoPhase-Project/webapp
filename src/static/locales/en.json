@@ -190,6 +190,8 @@
     "no_more": "No more.",
     "pages": "Pages",
     "page": "Page {page}",
+    "page_of": "Page {page} of {count}",
+    "go_to_page": "Go to page",
     "previous": "Previous",
     "next": "Next",
     "show": "Show",

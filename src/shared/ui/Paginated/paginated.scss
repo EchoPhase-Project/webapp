@@ -26,3 +26,8 @@
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
+
+// "Page 2 of 5" as a choice: as wide as its text, not the row.
+.paginated-choice {
+  width: max-content;
+}

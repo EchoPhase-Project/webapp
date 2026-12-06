@@ -116,7 +116,15 @@ export function createPagination<T>(
             (page) => {
                 if (!moved || mode() !== 'pages') return;
                 moved = false;
-                setStatus(t('ui.page', 'Page {page}', { page: page + 1 }));
+                const count = list.pageCount?.();
+                setStatus(
+                    count
+                        ? t('ui.page_of', 'Page {page} of {count}', {
+                              page: page + 1,
+                              count,
+                          })
+                        : t('ui.page', 'Page {page}', { page: page + 1 })
+                );
                 root?.scrollIntoView?.({ block: 'start' });
                 const item = root?.querySelector<HTMLElement>(
                     `[${ITEM_ATTRIBUTE}]`
@@ -148,6 +156,20 @@ export function createPagination<T>(
         if (target > last()) list.loadMore();
     }
 
+    /**
+     * A page by its number (from 1), for a list that knows how many it has
+     * (createLocalPages): the pages up to it are reached at once.
+     */
+    function goTo(page: number) {
+        const count = list.pageCount?.();
+        if (!count || !list.loadTo) return;
+        const target = Math.max(0, Math.min(page, count) - 1);
+        if (target === shown()) return;
+        moved = true;
+        setWanted(target);
+        if (target > last()) list.loadTo(target);
+    }
+
     /** The page before the one shown: always in the cache, no request. */
     function prev() {
         if (shown() === 0) return;
@@ -174,6 +196,9 @@ export function createPagination<T>(
         items,
         /** The page shown, from 1. */
         page: () => shown() + 1,
+        /** How many pages there are, when the list knows (local lists). */
+        pageCount: () => list.pageCount?.(),
+        goTo,
         hasPrev: () => shown() > 0,
         hasNext: () => shown() < last() || list.more(),
         /** While a next page is on its way. */

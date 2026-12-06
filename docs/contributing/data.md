@@ -148,6 +148,10 @@ server contract. Do not write a response type manually in `types.ts`.
   The two sources then give the same modes, focus, and live region.
 - Give `createLocalPages` a `key` for a search or a filter. A new key starts
   on the first page. A change of the items keeps the page.
+- A list from `createLocalPages` knows the number of its pages. Thus, in
+  `mode="pages"` it shows "Page 2 of 5" as a choice, and the user can go to
+  any page. A list from the server has only cursors, so it shows
+  "Page 2".
 - Use `mode="more"` (the default) for a list that grows: "Show more" adds
   the next page. Add `auto` to load the next page when the end of the list
   comes into view (the Explore cards).
