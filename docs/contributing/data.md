@@ -184,7 +184,15 @@ apply.
 - Add the object to the list in `src/app/realtime-rules.ts`. `Layout`
   binds the list to the cache of the session.
 - Give each rule a `parse` function that examines the shape of the event.
-  Events are not in the API contract, and only `parse` examines them.
+  The event types come from the contract (`RealtimeEvent` in
+  `shared/api/types.ts`). An older server can send a different shape. Thus,
+  `parse` gets an `IncomingEvent`: the field names are from the contract,
+  and the values are `unknown`.
+- Make `parse` return a type from `shared/api/types.ts`. Then a field
+  that the server renamed causes an error in the type check.
+- If the server changes an event, change `api-version` and run
+  `mise run gen:api`. The type check then shows the rules and the
+  subscribers to change.
 - If the event contains the data, patch the cache in `apply`. If the event
   only tells that data changed, invalidate the query.
 - Give the rule a `fallback` for an event with an unknown shape. Usually,
@@ -200,8 +208,11 @@ apply.
 - For a reaction on the screen (a notice, an announcement), use
   `useRealtimeEvent` in the component. Do not change the cache there.
 - Test a rule with `fakeRealtimeFeed()` from
-  `@shared/testing/realtime-feed`. Use the exact shape that the server
-  sends, and write the name of the server class in a comment.
+  `@shared/testing/realtime-feed`. `emit` and `realtimeEvent` accept only
+  the shape of the contract. Thus, a test event cannot be different from
+  the event of the server.
+- To test the check of an incorrect shape, use `emitMalformed` or
+  `malformedEvent`. Do not use them for a correct event.
 
 ## The session
 

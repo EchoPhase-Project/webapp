@@ -203,6 +203,10 @@ The full rules are in
 - Put the keys that the events keep current in `keys`. If the server
   sends `resync` after a reconnect, the open queries of these keys load
   again.
+- The event types come from the contract. In `parse`, examine the values
+  of the `IncomingEvent`, and return a type from `shared/api/types.ts`.
+- In tests, send events with `emit` or `realtimeEvent`. Use
+  `emitMalformed` only to test an incorrect shape.
 
 ### Session
 
