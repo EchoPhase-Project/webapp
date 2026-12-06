@@ -177,6 +177,12 @@
   opacity: 0.6;
 }
 
+// The block a busy run did last: a frame as well as its "now" pill.
+.workflow-block--now {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .workflow-run {
   border-radius: 8px;
   background: var(--surface);

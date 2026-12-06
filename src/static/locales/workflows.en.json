@@ -16,7 +16,9 @@
   "overview": {
     "blocks": "Blocks ({count})",
     "copy": "Copy the address",
-    "disabled": "skipped"
+    "disabled": "skipped",
+    "now": "now",
+    "failed": "failed"
   },
   "package": {
     "back_hint": "Its package: workflows, runs, settings",

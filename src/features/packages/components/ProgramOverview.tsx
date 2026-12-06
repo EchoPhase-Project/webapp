@@ -1,10 +1,37 @@
-import { For, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
+import { useInfiniteQuery, useQuery } from '@tanstack/solid-query';
 import type { Workflow } from '@shared/api/types';
 import { useLocalizer } from '@shared/i18n/i18n-context';
+import {
+    runLiveQuery,
+    runsOfWorkflowInfiniteQuery,
+} from '@features/packages/api/runs';
+import { isBusy } from '@features/packages/format';
 
-/** What a workflow is: its blocks in order (its triggers have tabs of their own). */
+/**
+ * What a workflow is: its blocks in order (its triggers have tabs of their
+ * own). While a run of it is busy, the block it did last is marked "now",
+ * and the blocks that failed in it "failed": from the run's live events,
+ * with no request of their own.
+ */
 export default function ProgramOverview(props: { workflow: Workflow }) {
     const t = useLocalizer('workflows');
+    const runs = useInfiniteQuery(() =>
+        runsOfWorkflowInfiniteQuery(props.workflow.id)
+    );
+    // The newest run that is not done yet: on the first page (newest first).
+    const running = createMemo(() =>
+        runs.data?.pages[0]?.items.find((run) => isBusy(run.status))
+    );
+    const live = useQuery(() => ({
+        ...runLiveQuery(running()?.runId ?? ''),
+        enabled: !!running(),
+    }));
+    const current = () => (running() ? live.data?.block?.id : undefined);
+    const failed = () =>
+        new Set(
+            running() ? (live.data?.failures ?? []).map((f) => f.blockId) : []
+        );
 
     return (
         <div class="workflow-overview">
@@ -20,6 +47,8 @@ export default function ProgramOverview(props: { workflow: Workflow }) {
                             <li
                                 classList={{
                                     'workflow-block--off': !!block.disabled,
+                                    'workflow-block--now':
+                                        current() === block.id,
                                 }}
                             >
                                 <span class="workflow-block-id">
@@ -34,6 +63,16 @@ export default function ProgramOverview(props: { workflow: Workflow }) {
                                 <Show when={block.disabled}>
                                     <span class="muted">
                                         {t('overview.disabled', 'skipped')}
+                                    </span>
+                                </Show>
+                                <Show when={current() === block.id}>
+                                    <span class="pill pill--busy">
+                                        {t('overview.now', 'now')}
+                                    </span>
+                                </Show>
+                                <Show when={failed().has(block.id)}>
+                                    <span class="pill pill--bad">
+                                        {t('overview.failed', 'failed')}
                                     </span>
                                 </Show>
                             </li>
