@@ -50,6 +50,7 @@ export default function ApiClientsPage() {
                     'description',
                     'Credentials for bots and scripts that call the API.'
                 )}
+                docs="gateway"
                 actions={
                     <Button onClick={() => setCreating(true)}>
                         <IconPlus />

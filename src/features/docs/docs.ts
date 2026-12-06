@@ -20,6 +20,7 @@ export const ARTICLES = [
     'notes',
     'files',
     'sessions',
+    'gateway',
 ] as const;
 
 export type Article = (typeof ARTICLES)[number];
