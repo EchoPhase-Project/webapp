@@ -1,11 +1,12 @@
-type Event = { [key: string]: unknown };
+import type { IncomingEvent } from '@shared/api/realtime-rules';
 
 /**
  * The kind of notification a `notification.created` event carries, when it
- * says one; undefined otherwise. Realtime events are not in the API
- * contract: nothing else checks them.
+ * says one; undefined otherwise.
  */
-export function notificationKindOf(event: Event): string | undefined {
+export function notificationKindOf(
+    event: IncomingEvent<'notification.created'>
+): string | undefined {
     const n = event.notification;
     if (typeof n !== 'object' || n === null) return undefined;
     const kind = (n as { kind?: unknown }).kind;

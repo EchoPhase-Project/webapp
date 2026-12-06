@@ -1,3 +1,5 @@
+import type { RealtimeEventData } from '@shared/api/realtime-rules';
+
 /** Op codes of the gateway protocol (see EchoPhase.WebSockets OpCodes). */
 export const Op = {
     Handshake: 0,
@@ -14,13 +16,8 @@ export const Op = {
 
 export type RealtimeStatus = 'idle' | 'connecting' | 'open' | 'reconnecting';
 
-/** A server event: { type: "block_run.progress", ...data }. */
-export interface RealtimeEvent {
-    type: string;
-    [key: string]: unknown;
-}
-
-export type RealtimeHandler = (event: RealtimeEvent) => void;
+/** What the provider keeps for a subscriber: any event, unchecked. */
+export type RealtimeHandler = (event: RealtimeEventData) => void;
 
 export interface ProtocolMessage {
     op: number;

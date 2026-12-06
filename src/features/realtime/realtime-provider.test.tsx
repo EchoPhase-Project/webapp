@@ -69,10 +69,10 @@ describe('RealtimeProvider', () => {
         const Probe = () => {
             const { status, intents: allowed } = useRealtime();
             // The first handler throws: the others still get the event.
-            useRealtimeEvent('note.shared', () => {
+            useRealtimeEvent('notification.created', () => {
                 throw new Error('handler bug');
             });
-            useRealtimeEvent('note.shared', (e) =>
+            useRealtimeEvent('notification.created', (e) =>
                 seen.push(`type ${String(e.id)}`)
             );
             useRealtimeEvent('*', (e) => seen.push(`any ${e.type}`));
@@ -103,9 +103,14 @@ describe('RealtimeProvider', () => {
         );
         expect(interval).toHaveBeenCalledWith(expect.any(Function), 1000);
 
-        socket.deliver({ type: 'note.shared', id: 7 });
+        socket.deliver({ type: 'notification.created', id: 7 });
+        // A type the contract does not know (a newer server): only "*" gets it.
         socket.deliver({ type: 'run.started' });
-        expect(seen).toEqual(['type 7', 'any note.shared', 'any run.started']);
+        expect(seen).toEqual([
+            'type 7',
+            'any notification.created',
+            'any run.started',
+        ]);
         expect(error).toHaveBeenCalledOnce();
 
         // Not JSON, and an event without a type: nothing happens.

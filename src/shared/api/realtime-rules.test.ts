@@ -7,24 +7,27 @@ import {
     type RealtimeRules,
 } from './realtime-rules';
 
-const isCount = (e: { [key: string]: unknown }) =>
-    typeof e.count === 'number' ? e.count : undefined;
+// The run's id, when the event has one under `run`.
+const runIdOf = (e: { run?: unknown }) => {
+    const run = e.run as { runId?: unknown } | null | undefined;
+    return typeof run?.runId === 'string' ? run.runId : undefined;
+};
 
 /** Rules that write what they get under `seen`, and track `fallback` and `resync`. */
 function rules() {
     const calls = { fallback: 0, resync: 0 };
     const value: RealtimeRules = {
         events: {
-            counted: realtimeRule({
-                parse: isCount,
-                apply: (count, queryClient) =>
-                    queryClient.setQueryData(['seen'], count),
+            'block_run.completed': realtimeRule({
+                parse: runIdOf,
+                apply: (runId, queryClient) =>
+                    queryClient.setQueryData(['seen'], runId),
                 fallback: () => calls.fallback++,
             }),
-            preview: realtimeRule({
-                parse: isCount,
-                apply: (count, queryClient) =>
-                    queryClient.setQueryData(['preview'], count),
+            'block_run.progress': realtimeRule({
+                parse: runIdOf,
+                apply: (runId, queryClient) =>
+                    queryClient.setQueryData(['preview'], runId),
             }),
         },
         keys: [['seen']],
@@ -43,16 +46,18 @@ describe('bindRealtimeRules', () => {
         const { value, calls } = rules();
         bindRealtimeRules(feed.value, queryClient, [value]);
 
-        feed.emit('counted', { count: 3 });
-        expect(queryClient.getQueryData(['seen'])).toBe(3);
+        feed.emit('block_run.completed', {
+            run: { runId: 'r1', status: 'succeeded' },
+        });
+        expect(queryClient.getQueryData(['seen'])).toBe('r1');
 
-        feed.emit('counted', { count: 'three' });
+        feed.emitMalformed('block_run.completed', { run: { runId: 2 } });
         expect(calls.fallback).toBe(1);
         expect(warn).toHaveBeenCalledTimes(1);
-        expect(queryClient.getQueryData(['seen'])).toBe(3);
+        expect(queryClient.getQueryData(['seen'])).toBe('r1');
 
         // No fallback: a preview of another shape is dropped, quietly.
-        feed.emit('preview', { count: 'three' });
+        feed.emitMalformed('block_run.progress', { run: { runId: 2 } });
         expect(queryClient.getQueryData(['preview'])).toBeUndefined();
         expect(warn).toHaveBeenCalledTimes(1);
     });

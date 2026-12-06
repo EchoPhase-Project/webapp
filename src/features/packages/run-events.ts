@@ -1,40 +1,49 @@
+import type { IncomingEvent } from '@shared/api/realtime-rules';
 import type {
     RunBlockFailed,
     RunCompleted,
     RunProgress,
-} from '@features/packages/api/runs';
+} from '@shared/api/types';
 
-type Event = { [key: string]: unknown };
-
-const isRecord = (value: unknown): value is Event =>
+const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isCount = (value: unknown): value is number | null =>
-    value === null || typeof value === 'number';
+const isCount = (value: unknown): value is number | null | undefined =>
+    value == null || typeof value === 'number';
+
+// The contract names the fields of each event (a renamed one fails the
+// compiler here); the values are checked, as an older server can send
+// anything. The data is under `run` (BlockRunEventsNotifier).
 
 /**
  * What a `block_run.completed` event says, when it has the shape the run
- * lists show; undefined otherwise. The server sends the run under `run`
- * (BlockRunEventsNotifier: `{ type, run: { runId, status, durationMs,
- * errorCount } }`); the two counts may be null, as in the API's run.
- * Realtime events are not in the API contract: nothing else checks them.
+ * lists show; undefined otherwise. A count the event leaves out is null, as
+ * in the API's run.
  */
-export function runCompletedOf(event: Event): RunCompleted | undefined {
+export function runCompletedOf(
+    event: IncomingEvent<'block_run.completed'>
+): RunCompleted | undefined {
     const run = event.run;
     if (!isRecord(run)) return undefined;
     const { runId, status, durationMs, errorCount } = run;
     if (typeof runId !== 'string' || typeof status !== 'string')
         return undefined;
     if (!isCount(durationMs) || !isCount(errorCount)) return undefined;
-    return { runId, status, durationMs, errorCount };
+    return {
+        runId,
+        status,
+        durationMs: durationMs ?? null,
+        errorCount: errorCount ?? null,
+    };
 }
 
 /**
- * What a `block_run.progress` event says (`{ type, run: { runId, steps,
- * blockId, blockType } }`, BlockRunProgressObserver: at most every 250 ms);
- * undefined for another shape.
+ * What a `block_run.progress` event says (BlockRunProgressObserver: at most
+ * every 250 ms); undefined for another shape.
  */
-export function runProgressOf(event: Event): RunProgress | undefined {
+export function runProgressOf(
+    event: IncomingEvent<'block_run.progress'>
+): RunProgress | undefined {
     const run = event.run;
     if (!isRecord(run)) return undefined;
     const { runId, steps, blockId, blockType } = run;
@@ -45,11 +54,10 @@ export function runProgressOf(event: Event): RunProgress | undefined {
     return { runId, steps, blockId, blockType };
 }
 
-/**
- * What a `block_run.block_failed` event says (`{ type, run: { runId,
- * blockId, errorType, message } }`); undefined for another shape.
- */
-export function runBlockFailedOf(event: Event): RunBlockFailed | undefined {
+/** What a `block_run.block_failed` event says; undefined for another shape. */
+export function runBlockFailedOf(
+    event: IncomingEvent<'block_run.block_failed'>
+): RunBlockFailed | undefined {
     const run = event.run;
     if (!isRecord(run)) return undefined;
     const { runId, blockId, errorType, message } = run;

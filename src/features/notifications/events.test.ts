@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { AppNotification } from '@shared/api/types';
+import { malformedEvent, realtimeEvent } from '@shared/testing/realtime-feed';
 import { notificationOf } from './events';
 
-const n = {
+const n: AppNotification = {
     id: 'a1',
     kind: 'workflow',
     title: 'Build done',
@@ -14,9 +16,18 @@ const n = {
 
 describe('notificationOf', () => {
     it('takes a notification of the shape the bell shows', () => {
-        expect(notificationOf({ notification: n })).toEqual(n);
+        expect(
+            notificationOf(
+                realtimeEvent('notification.created', { notification: n })
+            )
+        ).toEqual(n);
+        // No link: null, as the API's notification.
         const { link: _link, ...noLink } = n;
-        expect(notificationOf({ notification: noLink })).toEqual(noLink);
+        expect(
+            notificationOf(
+                realtimeEvent('notification.created', { notification: noLink })
+            )
+        ).toEqual({ ...noLink, link: null });
     });
 
     it.each([
@@ -29,6 +40,8 @@ describe('notificationOf', () => {
         ['params with a number', { notification: { ...n, params: { a: 1 } } }],
         ['params as a list', { notification: { ...n, params: [] } }],
     ])('refuses %s', (_name, event) => {
-        expect(notificationOf(event)).toBeUndefined();
+        expect(
+            notificationOf(malformedEvent('notification.created', event))
+        ).toBeUndefined();
     });
 });

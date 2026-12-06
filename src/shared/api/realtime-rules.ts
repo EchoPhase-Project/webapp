@@ -1,17 +1,41 @@
 import type { QueryClient, QueryKey } from '@tanstack/solid-query';
+import type { RealtimeEvent } from './types';
 
-/** A server event as the gateway sends it: `{ type, ...data }`. */
+/** A server event as the gateway sends it: `{ type, ...data }`, unchecked. */
 export type RealtimeEventData = { type: string; [key: string]: unknown };
 
+/** The type of each event the contract describes. */
+export type RealtimeEventType = RealtimeEvent['type'];
+
+/** The contract's event of one type. */
+export type RealtimeEventOf<T extends RealtimeEventType> = Extract<
+    RealtimeEvent,
+    { type: T }
+>;
+
 /**
- * One event type's cache change. `parse` checks the shape (events are not in
- * the API contract yet: nothing else checks them); `apply` changes the cache
- * from what it parsed. An unknown shape calls `fallback` with a warning, and
- * is never patched blindly; with no `fallback` it is dropped (a preview,
- * such as run progress, that a later event or the API corrects).
+ * An event as it arrives, of a type the client follows (`'*'`: any). Its
+ * field names come from the contract, so a field the server renamed fails
+ * the compiler where it is read; its values are `unknown` until checked,
+ * as an older server or another instance can send anything.
  */
-export interface RealtimeRule<T> {
-    parse: (event: RealtimeEventData) => T | undefined;
+export type IncomingEvent<T extends RealtimeEventType | '*'> = Unchecked<
+    T extends RealtimeEventType ? RealtimeEventOf<T> : RealtimeEvent
+>;
+
+type Unchecked<E extends RealtimeEvent> = {
+    readonly type: E['type'];
+} & { readonly [K in Exclude<keyof E, 'type'>]?: unknown };
+
+/**
+ * One event type's cache change. `parse` checks the shape and gives the
+ * data in the contract's types; `apply` changes the cache from it. An
+ * unknown shape calls `fallback` with a warning, and is never patched
+ * blindly; with no `fallback` it is dropped (a preview, such as run
+ * progress, that a later event or the API corrects).
+ */
+export interface RealtimeRule<E extends RealtimeEventType, T> {
+    parse: (event: IncomingEvent<E>) => T | undefined;
     apply: (data: T, queryClient: QueryClient) => void;
     fallback?: (queryClient: QueryClient) => void;
 }
@@ -23,20 +47,24 @@ export interface RealtimeRule<T> {
  * `resync` clears what only events write.
  */
 export interface RealtimeRules {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each rule has its own parsed type
-    events: Record<string, RealtimeRule<any>>;
+    events: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each rule has its own parsed type
+        [E in RealtimeEventType]?: RealtimeRule<E, any>;
+    };
     keys: QueryKey[];
     resync?: (queryClient: QueryClient) => void;
 }
 
 /** Builds a rule with its parsed type checked between `parse` and `apply`. */
-export const realtimeRule = <T>(rule: RealtimeRule<T>): RealtimeRule<T> => rule;
+export const realtimeRule = <E extends RealtimeEventType, T>(
+    rule: RealtimeRule<E, T>
+): RealtimeRule<E, T> => rule;
 
 /** What the rules need of the realtime gateway (or a test's stand-in). */
 export interface RealtimeFeed {
-    subscribe: (
-        type: string,
-        handler: (event: RealtimeEventData) => void
+    subscribe: <T extends RealtimeEventType | '*'>(
+        type: T,
+        handler: (event: IncomingEvent<T>) => void
     ) => () => void;
     /** Calls handler each time the gateway is open again after a drop. */
     onReconnect: (handler: () => void) => () => void;
@@ -53,18 +81,16 @@ export function bindRealtimeRules(
     all: RealtimeRules[]
 ): () => void {
     const stops = all.flatMap((rules) =>
-        Object.entries(rules.events).map(([type, rule]) =>
-            feed.subscribe(type, (event) => {
-                const data: unknown = rule.parse(event);
-                if (data !== undefined) {
-                    rule.apply(data, queryClient);
-                } else if (rule.fallback) {
-                    console.warn(
-                        `Realtime: an unexpected ${type} event; fetching instead.`
-                    );
-                    rule.fallback(queryClient);
-                }
-            })
+        (Object.keys(rules.events) as RealtimeEventType[]).map((type) =>
+            // A loop cannot pair a key's type with its own rule's: bound
+            // under the key, a rule only gets events of its type.
+            bindRule(
+                feed,
+                queryClient,
+                type,
+                rules.events[type] as
+                    RealtimeRule<RealtimeEventType, unknown> | undefined
+            )
         )
     );
     stops.push(
@@ -80,4 +106,25 @@ export function bindRealtimeRules(
         })
     );
     return () => stops.forEach((stop) => stop());
+}
+
+// One rule, typed by its event: what the feed gives is what `parse` takes.
+function bindRule<E extends RealtimeEventType>(
+    feed: RealtimeFeed,
+    queryClient: QueryClient,
+    type: E,
+    rule: RealtimeRule<E, unknown> | undefined
+): () => void {
+    if (!rule) return () => {};
+    return feed.subscribe(type, (event) => {
+        const data = rule.parse(event);
+        if (data !== undefined) {
+            rule.apply(data, queryClient);
+        } else if (rule.fallback) {
+            console.warn(
+                `Realtime: an unexpected ${type} event; fetching instead.`
+            );
+            rule.fallback(queryClient);
+        }
+    });
 }

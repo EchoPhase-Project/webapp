@@ -1,7 +1,10 @@
 import { createSignal, For } from 'solid-js';
 import { IconX } from '@shared/ui/icons';
 import { useRealtimeEvent } from './realtime-provider';
-import { type RealtimeEvent } from './types';
+import type {
+    DiscordGatewayFailure,
+    ReauthConnection,
+} from '@shared/api/types';
 import { useI18n } from '@shared/i18n/i18n-context';
 import Button from '@shared/ui/Button';
 import Card from '@shared/ui/Card';
@@ -14,6 +17,14 @@ interface Notice {
 }
 
 const MaxNotices = 5;
+
+// A text field of an event's data, by the contract's name (a renamed field
+// fails the compiler); '' when the event does not have it.
+const textOf = <T,>(data: unknown, key: keyof T & string): string => {
+    if (typeof data !== 'object' || data === null) return '';
+    const value = (data as Record<string, unknown>)[key];
+    return typeof value === 'string' ? value : '';
+};
 
 /**
  * Things the server tells the user while they are on the site: a connection
@@ -32,28 +43,32 @@ export default function RealtimeNotices() {
     const dismiss = (id: number) =>
         setNotices((list) => list.filter((n) => n.id !== id));
 
-    useRealtimeEvent('connection.reauth_required', (event: RealtimeEvent) => {
-        const connection = event.connection as
-            { name?: string; provider?: string } | undefined;
+    useRealtimeEvent('connection.reauth_required', (event) => {
         add(
             i18n.t('notice.reauth.title', 'Connection needs attention'),
             i18n.t('notice.reauth.body', 'Reconnect {provider} "{name}".', {
-                provider: connection?.provider ?? '',
-                name: connection?.name ?? '',
+                provider: textOf<ReauthConnection>(
+                    event.connection,
+                    'provider'
+                ),
+                name: textOf<ReauthConnection>(event.connection, 'name'),
             })
         );
     });
 
-    useRealtimeEvent('discord_gateway.failed', (event: RealtimeEvent) => {
-        const gateway = event.gateway as
-            { connection?: string; message?: string } | undefined;
+    useRealtimeEvent('discord_gateway.failed', (event) => {
         add(
             i18n.t(
                 'notice.discord.heading',
                 'Discord gateway stopped ({connection})',
-                { connection: gateway?.connection ?? '' }
+                {
+                    connection: textOf<DiscordGatewayFailure>(
+                        event.gateway,
+                        'connection'
+                    ),
+                }
             ),
-            gateway?.message ?? ''
+            textOf<DiscordGatewayFailure>(event.gateway, 'message')
         );
     });
 

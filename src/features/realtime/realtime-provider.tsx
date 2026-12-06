@@ -10,11 +10,16 @@ import {
 } from 'solid-js';
 import { useQueryClient } from '@tanstack/solid-query';
 import { meQuery, useAuth } from '@shared/api/auth';
+import type {
+    IncomingEvent,
+    RealtimeEventData,
+    RealtimeEventType,
+    RealtimeFeed,
+} from '@shared/api/realtime-rules';
 import { gatewayIntentsQuery } from './api';
 import {
     Op,
     type ProtocolMessage,
-    type RealtimeEvent,
     type RealtimeHandler,
     type RealtimeStatus,
 } from './types';
@@ -24,7 +29,7 @@ interface RealtimeContextValue {
     /** Intents the server confirmed for this connection. */
     intents: Accessor<string[]>;
     /** Calls handler for events of type ("*": all); returns the unsubscribe. */
-    subscribe: (type: string, handler: RealtimeHandler) => () => void;
+    subscribe: RealtimeFeed['subscribe'];
     /**
      * Calls handler when the gateway is open again after a drop (not on the
      * first connect) and the events sent meanwhile were not replayed: the
@@ -79,7 +84,7 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
     const wantedIntents = () =>
         props.intents ?? ['blocks', 'connections', 'notifications'];
 
-    const dispatch = (event: RealtimeEvent) => {
+    const dispatch = (event: RealtimeEventData) => {
         for (const key of [event.type, '*'])
             handlers.get(key)?.forEach((handler) => {
                 try {
@@ -91,7 +96,7 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
     };
 
     // An event with an id is handled once: a replay overlaps what came live.
-    const receive = (event: RealtimeEvent) => {
+    const receive = (event: RealtimeEventData) => {
         if (typeof event.id === 'string') {
             if (seen.has(event.id)) return;
             seen.add(event.id);
@@ -146,10 +151,10 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
             });
 
         ws.onmessage = (message) => {
-            let data: ProtocolMessage | RealtimeEvent;
+            let data: ProtocolMessage | RealtimeEventData;
             try {
                 data = JSON.parse(message.data as string) as
-                    ProtocolMessage | RealtimeEvent;
+                    ProtocolMessage | RealtimeEventData;
             } catch {
                 return;
             }
@@ -191,9 +196,10 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
                         if (
                             typeof event === 'object' &&
                             event !== null &&
-                            typeof (event as RealtimeEvent).type === 'string'
+                            typeof (event as RealtimeEventData).type ===
+                                'string'
                         )
-                            receive(event as RealtimeEvent);
+                            receive(event as RealtimeEventData);
                 } else if (protocol.op === Op.Error) {
                     console.warn(
                         'Realtime gateway error:',
@@ -258,11 +264,14 @@ export const RealtimeProvider: ParentComponent<{ intents?: string[] }> = (
 
     onCleanup(disconnect);
 
-    const subscribe = (type: string, handler: RealtimeHandler) => {
+    // Typed by its event for the caller; kept as any event here: dispatch
+    // gives a handler only events of its type.
+    const subscribe: RealtimeFeed['subscribe'] = (type, handler) => {
+        const keep = handler as RealtimeHandler;
         let set = handlers.get(type);
         if (!set) handlers.set(type, (set = new Set()));
-        set.add(handler);
-        return () => set.delete(handler);
+        set.add(keep);
+        return () => set.delete(keep);
     };
 
     const onReconnect = (handler: () => void) => {
@@ -287,7 +296,10 @@ export const useRealtime = () => {
 };
 
 /** Handles events of a type for as long as the calling component lives. */
-export const useRealtimeEvent = (type: string, handler: RealtimeHandler) => {
+export const useRealtimeEvent = <T extends RealtimeEventType | '*'>(
+    type: T,
+    handler: (event: IncomingEvent<T>) => void
+) => {
     const { subscribe } = useRealtime();
     onCleanup(subscribe(type, handler));
 };

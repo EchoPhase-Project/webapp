@@ -2,6 +2,7 @@ import { createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
 import { useInfiniteQuery } from '@tanstack/solid-query';
 import { createPagedList } from '@shared/api/paged-list';
+import type { IncomingEvent, RealtimeFeed } from '@shared/api/realtime-rules';
 import { IconBell } from '@shared/ui/icons';
 import { useAuth } from '@shared/api/auth';
 import { SignedIn } from '@shared/api/auth-guards';
@@ -27,12 +28,7 @@ import { wordingOf } from './wording';
 import './notifications.scss';
 
 /** What the bell needs of the realtime gateway (the app passes it). */
-export interface NotificationFeed {
-    subscribe: (
-        type: string,
-        handler: (event: { [key: string]: unknown }) => void
-    ) => () => void;
-}
+export type NotificationFeed = Pick<RealtimeFeed, 'subscribe'>;
 
 /**
  * The top bar's bell: the inbox, kept current by notificationRealtime (new
@@ -66,7 +62,7 @@ export default function NotificationBell(props: { feed: NotificationFeed }) {
 
     // A UI reaction only: the cache change (the notification merged into the
     // inbox, the inbox asked again after a reconnect) is notificationRealtime.
-    const onCreated = (event: { [key: string]: unknown }) => {
+    const onCreated = (event: IncomingEvent<'notification.created'>) => {
         const n = notificationOf(event);
         if (n) setAnnouncement(wordingOf(n, t).title);
     };

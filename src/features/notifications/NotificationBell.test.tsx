@@ -197,12 +197,12 @@ describe('NotificationBell', () => {
             ...signedIn,
             [INBOX]: () => json(200, { data: items, unread: items.length }),
         });
-        const { value, emit } = feed();
+        const { value, emitMalformed } = feed();
         renderPage(() => <Bell feed={value} />);
         await openBell('Notifications (1 unread)');
 
         items = [item({ id: 'a3', title: 'From the server' }), item()];
-        emit('notification.created', {
+        emitMalformed('notification.created', {
             notification: { id: 3, heading: 'Renamed field' },
         });
 

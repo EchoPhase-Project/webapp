@@ -7,7 +7,14 @@ import {
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
-import type { BlockRun, BlockRunDetails, RunStarted } from '@shared/api/types';
+import type {
+    BlockRun,
+    BlockRunDetails,
+    RunBlockFailed,
+    RunCompleted,
+    RunProgress,
+    RunStarted,
+} from '@shared/api/types';
 import {
     cursorPage,
     cursorPages,
@@ -157,22 +164,6 @@ export async function refreshRunLists(queryClient: QueryClient) {
     );
 }
 
-/** What a `block_run.progress` event says: steps so far, the block just done. */
-export interface RunProgress {
-    runId: string;
-    steps: number;
-    blockId: number;
-    blockType: string;
-}
-
-/** What a `block_run.block_failed` event says. */
-export interface RunBlockFailed {
-    runId: string;
-    blockId: number;
-    errorType: string;
-    message: string;
-}
-
 /** A running run as its events tell it, until it is done. */
 export interface RunLive {
     steps: number;
@@ -266,14 +257,6 @@ export function patchRunBlockFailed(
         failed: live.failed + 1,
         failures: [...live.failures, failure].slice(-LIVE_FAILURES),
     }));
-}
-
-/** What a `block_run.completed` event says about a run. */
-export interface RunCompleted {
-    runId: string;
-    status: string;
-    durationMs: number | null;
-    errorCount: number | null;
 }
 
 /**

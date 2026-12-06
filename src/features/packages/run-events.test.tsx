@@ -6,10 +6,14 @@ import { sessionClient } from '@shared/api/session-provider';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage, withSession } from '@shared/testing/render-page';
 import { expectNoA11yViolations } from '@shared/testing/axe';
-import { fakeRealtimeFeed } from '@shared/testing/realtime-feed';
+import {
+    fakeRealtimeFeed,
+    malformedEvent,
+    realtimeEvent,
+} from '@shared/testing/realtime-feed';
 import { bindRealtimeRules } from '@shared/api/realtime-rules';
 import type { CursorListData } from '@shared/api/paged-list';
-import type { BlockRun } from '@shared/api/types';
+import type { BlockRun, RunCompleted } from '@shared/api/types';
 import {
     patchRunBlockFailed,
     patchRunLists,
@@ -69,7 +73,7 @@ const rows = () =>
         (e) => e.textContent
     );
 
-const completed = {
+const completed: RunCompleted = {
     runId: 'r5',
     status: 'failed',
     durationMs: 4000,
@@ -77,36 +81,52 @@ const completed = {
 };
 
 /** A completed event as the server sends it (BlockRunEventsNotifier). */
-const completedEvent = (over: Record<string, unknown> = {}) => ({
+const completedEvent = (over: Partial<RunCompleted> = {}) => ({
     run: { ...completed, ...over },
 });
+
+const completedOf = (fields: Record<string, unknown>) =>
+    runCompletedOf(malformedEvent('block_run.completed', fields));
 
 describe('runCompletedOf', () => {
     it('reads the run under `run`, as the server sends it', () => {
         expect(
-            runCompletedOf({ type: 'block_run.completed', ...completedEvent() })
+            runCompletedOf(
+                realtimeEvent('block_run.completed', completedEvent())
+            )
         ).toEqual(completed);
-        // Both counts may be null, as in the API's run.
+        // A count may be null or left out, as in the API's run: null.
         expect(
             runCompletedOf(
-                completedEvent({ durationMs: null, errorCount: null })
+                realtimeEvent(
+                    'block_run.completed',
+                    completedEvent({ durationMs: null, errorCount: null })
+                )
+            )
+        ).toEqual({ ...completed, durationMs: null, errorCount: null });
+        expect(
+            runCompletedOf(
+                realtimeEvent('block_run.completed', {
+                    run: { runId: 'r5', status: 'failed' },
+                })
             )
         ).toEqual({ ...completed, durationMs: null, errorCount: null });
     });
 
     it('answers undefined for a field missing, of another type or renamed, or a flat event', () => {
-        const { errorCount: _, ...missing } = completed;
-        expect(runCompletedOf({ run: missing })).toBeUndefined();
-        expect(
-            runCompletedOf(completedEvent({ durationMs: '4000' }))
-        ).toBeUndefined();
-        expect(runCompletedOf(completedEvent({ runId: 5 }))).toBeUndefined();
         const { status, ...rest } = completed;
+        expect(completedOf({ run: rest })).toBeUndefined();
         expect(
-            runCompletedOf({ run: { ...rest, state: status } })
+            completedOf({ run: { ...completed, durationMs: '4000' } })
+        ).toBeUndefined();
+        expect(
+            completedOf({ run: { ...completed, runId: 5 } })
+        ).toBeUndefined();
+        expect(
+            completedOf({ run: { ...rest, state: status } })
         ).toBeUndefined();
         // The shape before: the fields at the top, not under `run`.
-        expect(runCompletedOf({ type: 'x', ...completed })).toBeUndefined();
+        expect(completedOf({ ...completed })).toBeUndefined();
     });
 });
 
@@ -119,23 +139,34 @@ describe('runProgressOf and runBlockFailedOf', () => {
         message: 'no answer',
     };
 
+    const progressOf = (fields: Record<string, unknown>) =>
+        runProgressOf(malformedEvent('block_run.progress', fields));
+    const failedOf = (fields: Record<string, unknown>) =>
+        runBlockFailedOf(malformedEvent('block_run.block_failed', fields));
+
     it('read the run under `run`, as the server sends it', () => {
-        expect(runProgressOf({ run: progress })).toEqual(progress);
-        expect(runBlockFailedOf({ run: failed })).toEqual(failed);
+        expect(
+            runProgressOf(
+                realtimeEvent('block_run.progress', { run: progress })
+            )
+        ).toEqual(progress);
+        expect(
+            runBlockFailedOf(
+                realtimeEvent('block_run.block_failed', { run: failed })
+            )
+        ).toEqual(failed);
     });
 
     it('answer undefined for a field missing or of another type, or a flat event', () => {
         expect(
-            runProgressOf({ run: { ...progress, steps: '7' } })
+            progressOf({ run: { ...progress, steps: '7' } })
         ).toBeUndefined();
         const { blockType: _, ...noType } = progress;
-        expect(runProgressOf({ run: noType })).toBeUndefined();
-        expect(runProgressOf({ ...progress })).toBeUndefined();
-        expect(
-            runBlockFailedOf({ run: { ...failed, blockId: '3' } })
-        ).toBeUndefined();
+        expect(progressOf({ run: noType })).toBeUndefined();
+        expect(progressOf({ ...progress })).toBeUndefined();
+        expect(failedOf({ run: { ...failed, blockId: '3' } })).toBeUndefined();
         const { message: __, ...noMessage } = failed;
-        expect(runBlockFailedOf({ run: noMessage })).toBeUndefined();
+        expect(failedOf({ run: noMessage })).toBeUndefined();
     });
 });
 
@@ -184,7 +215,9 @@ describe('run events', () => {
         await waitFor(() => expect(rows()).toHaveLength(3));
 
         pages[0] = [run('r3', { status: 'queued' }), run('r2'), run('r1')];
-        emit('block_run.started', { runId: 'r3', status: 'queued' });
+        emit('block_run.started', {
+            run: { runId: 'r3', status: 'queued' },
+        });
 
         await waitFor(() => expect(rows()).toHaveLength(4));
         expect(rows()[0]).toBe('queued');
@@ -209,7 +242,9 @@ describe('run events', () => {
         await waitFor(() => expect(rows()).toHaveLength(1));
         show(false);
 
-        emit('block_run.started', { runId: 'r2', status: 'queued' });
+        emit('block_run.started', {
+            run: { runId: 'r2', status: 'queued' },
+        });
         await waitFor(() =>
             expect(
                 client.getQueryState(runKeys.ofWorkflow('w1'))?.isInvalidated
@@ -273,12 +308,14 @@ describe('run events', () => {
             ...signedIn,
             [WORKFLOW_RUNS]: server([[run('r5', { status: 'running' })]]),
         });
-        const { value, emit } = feed();
+        const { value, emitMalformed } = feed();
         renderPage(() => <RunList workflowId="w1" />);
         bindRealtimeRules(value, sessionClient(), [runRealtime]);
         await waitFor(() => expect(rows()).toEqual(['running']));
 
-        emit('block_run.completed', { run: { runId: 'r5', state: 'failed' } });
+        emitMalformed('block_run.completed', {
+            run: { runId: 'r5', state: 'failed' },
+        });
 
         await waitFor(() => expect(firstPages(api, WORKFLOW_RUNS)).toBe(2));
         expect(rows()).toEqual(['running']);
@@ -354,7 +391,9 @@ describe('run events', () => {
         expect(firstPages(api, WORKFLOW_RUNS)).toBe(2);
         expect(firstPages(api, PACKAGE_RUNS)).toBe(2);
 
-        emit('block_run.started', { runId: 'r2', status: 'queued' });
+        emit('block_run.started', {
+            run: { runId: 'r2', status: 'queued' },
+        });
         await waitFor(() => expect(firstPages(api, WORKFLOW_RUNS)).toBe(3));
         await waitFor(() => expect(firstPages(api, PACKAGE_RUNS)).toBe(3));
         expect(rows()).toEqual(['queued', 'succeeded', 'queued', 'succeeded']);
@@ -470,7 +509,9 @@ describe('run events', () => {
 
         // The server's stored count of a running run is still 0.
         pages[0] = [run('r6', { status: 'queued' }), ...pages[0]];
-        emit('block_run.started', { runId: 'r6', status: 'queued' });
+        emit('block_run.started', {
+            run: { runId: 'r6', status: 'queued' },
+        });
 
         await waitFor(() => expect(rows()).toEqual(['queued', 'running']));
         expect(screen.getByText('2 errors')).toBeTruthy();
@@ -523,11 +564,11 @@ describe('the live entry of a run', () => {
     it('drops a progress event of another shape; the unsubscribe stops all four', () => {
         withSession(() => null);
         const client = sessionClient();
-        const { value, emit, handlers } = feed();
+        const { value, emitMalformed, handlers } = feed();
         const stop = bindRealtimeRules(value, client, [runRealtime]);
         expect(handlers.size).toBe(4);
 
-        emit('block_run.progress', { run: { runId: 'r5', step: 3 } });
+        emitMalformed('block_run.progress', { run: { runId: 'r5', step: 3 } });
         expect(client.getQueryData(runKeys.live('r5'))).toBeUndefined();
 
         stop();

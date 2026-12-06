@@ -83,6 +83,24 @@ export type PackageTag = Schemas['PackageTagResponse'];
 
 export type AppNotification = Schemas['NotificationResponse'];
 
+/** Any event the gateway sends; `type` tells which. */
+export type RealtimeEvent = Schemas['RealtimeEvent'];
+
+/** What a `block_run.progress` event says: steps so far, the block just done. */
+export type RunProgress = Schemas['BlockRunProgressData'];
+
+/** What a `block_run.block_failed` event says. */
+export type RunBlockFailed = Schemas['BlockRunBlockFailedData'];
+
+/** What a `block_run.completed` event says about a run; no count is null. */
+export type RunCompleted = Required<Schemas['BlockRunCompletedData']>;
+
+/** The connection a `connection.reauth_required` event names. */
+export type ReauthConnection = Schemas['ConnectionSummary'];
+
+/** What a `discord_gateway.failed` event says. */
+export type DiscordGatewayFailure = Schemas['DiscordGatewayFailedData'];
+
 export type NotificationInbox = Schemas['NotificationInboxResponse'];
 
 export type ApiClient = Schemas['ApiClientResponse'];
