@@ -5,7 +5,7 @@ import {
 } from '@tanstack/solid-query';
 import { authKeys } from '@shared/api/auth-keys';
 import { api, request } from '@shared/api/client';
-import { cursorPages, removeItem } from '@shared/api/paged-list';
+import { cursorPage, cursorPages, removeItem } from '@shared/api/paged-list';
 import { endSession } from '@shared/api/session-provider';
 import type { Session } from '@shared/api/types';
 
@@ -18,15 +18,15 @@ export const sessionKeys = {
 export const sessionsInfiniteQuery = () =>
     infiniteQueryOptions({
         queryKey: sessionKeys.mine(),
-        queryFn: async ({ pageParam, signal }) => {
-            const page = await request(
-                api.GET('/api/v1/sessions', {
-                    params: { query: { After: pageParam, Limit: 20 } },
-                    signal,
-                })
-            );
-            return { items: page.data, next: page.nextCursor ?? null };
-        },
+        queryFn: async ({ pageParam, signal }) =>
+            cursorPage(
+                await request(
+                    api.GET('/api/v1/sessions', {
+                        params: { query: { cursor: pageParam, limit: 20 } },
+                        signal,
+                    })
+                )
+            ),
         ...cursorPages,
     });
 

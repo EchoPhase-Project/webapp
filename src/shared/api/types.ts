@@ -48,8 +48,6 @@ export type WorkflowImport = Schemas['WorkflowImportResponse'];
 /** A run of a block program (a workflow's or not), without its result. */
 export type BlockRun = Schemas['BlockRunResponse'];
 
-export type BlockRunPage = Schemas['BlockRunPageResponse'];
-
 /** A run and, until it expires, its result (output, variables, errors). */
 export type BlockRunDetails = Schemas['BlockRunDetailsResponse'];
 

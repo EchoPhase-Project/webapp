@@ -6,7 +6,7 @@ import {
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
-import { cursorPages, type Page } from '@shared/api/paged-list';
+import { cursorPage, cursorPages, type Page } from '@shared/api/paged-list';
 import type { AppNotification } from '@shared/api/types';
 import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
 import { notificationOf } from './events';
@@ -43,16 +43,12 @@ export const inboxInfiniteQuery = (signedIn = true) =>
                   const inbox = await request(
                       api.GET('/api/v1/notifications', {
                           params: {
-                              query: { limit: INBOX_PAGE, after: pageParam },
+                              query: { limit: INBOX_PAGE, cursor: pageParam },
                           },
                           signal,
                       })
                   );
-                  return {
-                      items: inbox.items,
-                      next: inbox.nextCursor ?? null,
-                      unread: inbox.unread,
-                  };
+                  return { ...cursorPage(inbox), unread: inbox.unread };
               },
         ...cursorPages,
     });

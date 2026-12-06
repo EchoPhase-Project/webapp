@@ -68,6 +68,15 @@ const resources = new Set([
 ]);
 
 describe('the API layer', () => {
+    it('reads every server page through cursorPage, and sends the cursor as cursor', () => {
+        for (const [file, text] of Object.entries(sources)) {
+            if (!file.includes('/api') || file.endsWith('.test.ts')) continue;
+            if (!text.includes('...cursorPages')) continue;
+            expect(text, file).toMatch(/cursorPage\(/);
+            expect(text, file).not.toMatch(/\b(after|After):\s*pageParam/);
+        }
+    });
+
     it('finds the API modules', () => {
         expect(Object.keys(apiModules)).toContain('/src/features/notes/api.ts');
         expect(Object.keys(apiModules)).toContain(

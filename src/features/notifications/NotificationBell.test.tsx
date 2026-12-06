@@ -65,7 +65,7 @@ describe('NotificationBell', () => {
             ...signedIn,
             [INBOX]: () =>
                 json(200, {
-                    items: [
+                    data: [
                         item(),
                         item({
                             id: 'a2',
@@ -110,7 +110,7 @@ describe('NotificationBell', () => {
     it('does not add a notification it holds already', async () => {
         const api = fakeApi({
             ...signedIn,
-            [INBOX]: () => json(200, { items: [item()], unread: 1 }),
+            [INBOX]: () => json(200, { data: [item()], unread: 1 }),
         });
         const { value, emit } = feed();
         renderPage(() => <Bell feed={value} />);
@@ -129,16 +129,16 @@ describe('NotificationBell', () => {
         const api = fakeApi({
             ...signedIn,
             [INBOX]: (req) =>
-                new URL(req.url).searchParams.get('after') === 'n1'
+                new URL(req.url).searchParams.get('cursor') === 'n1'
                     ? json(200, {
-                          items: [
+                          data: [
                               item({ id: 'n0', title: 'Oldest', read: true }),
                           ],
                           unread: 0,
                           nextCursor: null,
                       })
                     : json(200, {
-                          items: [
+                          data: [
                               item({ id: 'n2', title: 'Old 2', read: true }),
                               item({ id: 'n1', title: 'Old 1', read: true }),
                           ],
@@ -180,7 +180,7 @@ describe('NotificationBell', () => {
         emit('notification.created', created({ id: 'a3', title: 'Deployed' }));
         answer(
             json(200, {
-                items: [item({ id: 'a3', title: 'Deployed' })],
+                data: [item({ id: 'a3', title: 'Deployed' })],
                 unread: 1,
             })
         );
@@ -195,7 +195,7 @@ describe('NotificationBell', () => {
         let items = [item()];
         const api = fakeApi({
             ...signedIn,
-            [INBOX]: () => json(200, { items, unread: items.length }),
+            [INBOX]: () => json(200, { data: items, unread: items.length }),
         });
         const { value, emit } = feed();
         renderPage(() => <Bell feed={value} />);
@@ -218,7 +218,7 @@ describe('NotificationBell', () => {
     it('checks the inbox with the server after a reconnect', async () => {
         const api = fakeApi({
             ...signedIn,
-            [INBOX]: () => json(200, { items: [item()], unread: 1 }),
+            [INBOX]: () => json(200, { data: [item()], unread: 1 }),
         });
         const { value, reconnect } = feed();
         renderPage(() => <Bell feed={value} />);
@@ -234,7 +234,7 @@ describe('NotificationBell', () => {
         let answer: (r: Response) => void = () => {};
         const api = fakeApi({
             ...signedIn,
-            [INBOX]: () => json(200, { items: [item()], unread: 1 }),
+            [INBOX]: () => json(200, { data: [item()], unread: 1 }),
             'POST /api/v1/notifications/a1/read': () =>
                 new Promise<Response>((r) => (answer = r)),
         });
@@ -258,7 +258,7 @@ describe('NotificationBell', () => {
     it('puts a notification back when marking it read fails', async () => {
         const api = fakeApi({
             ...signedIn,
-            [INBOX]: () => json(200, { items: [item()], unread: 1 }),
+            [INBOX]: () => json(200, { data: [item()], unread: 1 }),
             'POST /api/v1/notifications/a1/read': () =>
                 json(500, { code: 'TestBroken', message: 'Try later.' }),
         });
@@ -283,7 +283,7 @@ describe('NotificationBell', () => {
         const api = fakeApi({
             ...signedIn,
             [INBOX]: () =>
-                json(200, { items: [item({ read: unread === 0 })], unread }),
+                json(200, { data: [item({ read: unread === 0 })], unread }),
             'POST /api/v1/notifications/read': () => {
                 unread = 0;
                 return json(204);
@@ -307,7 +307,7 @@ describe('NotificationBell', () => {
             ...signedIn,
             [INBOX]: () =>
                 json(200, {
-                    items,
+                    data: items,
                     unread: items.filter((i) => !i.read).length,
                 }),
             'DELETE /api/v1/notifications/a1': () => {
@@ -332,7 +332,7 @@ describe('NotificationBell', () => {
     it('closes the panel on a press outside, on Escape, and on the bell', async () => {
         fakeApi({
             ...signedIn,
-            [INBOX]: () => json(200, { items: [item()], unread: 1 }),
+            [INBOX]: () => json(200, { data: [item()], unread: 1 }),
         });
         renderPage(() => <Bell feed={feed().value} />);
         const bell = await screen.findByRole('button', {
@@ -374,7 +374,7 @@ describe('NotificationBell', () => {
         try {
             fakeApi({
                 ...signedIn,
-                [INBOX]: () => json(200, { items: [item()], unread: 1 }),
+                [INBOX]: () => json(200, { data: [item()], unread: 1 }),
             });
             renderPage(() => <Bell feed={feed().value} />);
             const bell = await screen.findByRole('button', {
@@ -399,7 +399,7 @@ describe('NotificationBell', () => {
     it('asks nothing while nobody is signed in', async () => {
         const api = fakeApi({
             'GET /api/v1/auth/me': () => json(401),
-            [INBOX]: () => json(200, { items: [], unread: 0 }),
+            [INBOX]: () => json(200, { data: [], unread: 0 }),
         });
         const { value, reconnect } = feed();
         renderPage(() => <Bell feed={value} />);

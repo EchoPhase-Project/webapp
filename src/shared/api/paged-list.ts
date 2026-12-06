@@ -12,6 +12,19 @@ import {
 /** A page of a list, and where the next one starts (null: no more). */
 export type Page<T> = { items: T[]; next: string | null };
 
+/**
+ * The server's page, the same for every list (`CursorPageResponse`:
+ * `data`, `nextCursor`), as a page of the cache. Every `…InfiniteQuery`
+ * returns its answer through this; send `pageParam` as the `cursor`
+ * parameter.
+ */
+export function cursorPage<T>(page: {
+    data: T[];
+    nextCursor?: string | null;
+}): Page<T> {
+    return { items: page.data, next: page.nextCursor ?? null };
+}
+
 /** The page params every cursor list shares: no cursor first, then the page's `next`. */
 export const cursorPages = {
     initialPageParam: undefined as string | undefined,

@@ -5,7 +5,7 @@ import {
     queryOptions,
     type QueryClient,
 } from '@tanstack/solid-query';
-import { cursorPages } from '@shared/api/paged-list';
+import { cursorPage, cursorPages } from '@shared/api/paged-list';
 import { api, request } from '@shared/api/client';
 import type { Note, NoteInput, NoteShare } from '@shared/api/types';
 import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
@@ -42,7 +42,7 @@ export const notesInfiniteQuery = (q?: string) => {
                     signal,
                 })
             );
-            return { items: page.data, next: page.nextCursor ?? null };
+            return cursorPage(page);
         },
         ...cursorPages,
         placeholderData: keepPreviousData,

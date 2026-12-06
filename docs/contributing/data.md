@@ -123,7 +123,11 @@ server contract. Do not write a response type manually in `types.ts`.
 - If a list comes one page at a time, use `createPagedList(describe)` from
   `@shared/api/paged-list`. `describe` gives the `…InfiniteQuery` description
   from the API file of the feature, with `cursorPages`. The helper adds
-  the pages to the list. A new search is a new key, and Query cancels the
+  the pages to the list.
+- Every list of the server answers in one form (`data`, `nextCursor`). In
+  the description, send `pageParam` as the `cursor` parameter, and give the
+  answer to `cursorPage(answer)`. Do not map the answer yourself.
+  `structure.test.ts` finds a description that does not obey this rule. A new search is a new key, and Query cancels the
   request for the old key. Thus, a page does not keep a cursor or a
   stale-answer guard of its own.
 - Show such a list with `Paginated` from `@shared/ui/Paginated`. Do not

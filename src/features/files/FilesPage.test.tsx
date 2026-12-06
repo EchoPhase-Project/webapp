@@ -34,7 +34,11 @@ describe('FilesPage', () => {
     it('lists files with download links and sizes', async () => {
         fakeApi({
             ...signedIn,
-            'GET /api/v1/files': () => json(200, [file('f1', 'report.zip')]),
+            'GET /api/v1/files': () =>
+                json(200, {
+                    data: [file('f1', 'report.zip')],
+                    nextCursor: null,
+                }),
         });
 
         renderPage(() => <FilesPage />);
@@ -49,7 +53,8 @@ describe('FilesPage', () => {
         CsrfService.saveToken('t0k3n');
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/files': () => json(200, []),
+            'GET /api/v1/files': () =>
+                json(200, { data: [], nextCursor: null }),
             'POST /api/v1/files': () => json(201, file('f2', 'notes.txt', 5)),
         });
 
@@ -75,7 +80,8 @@ describe('FilesPage', () => {
     it('says why an upload was refused', async () => {
         fakeApi({
             ...signedIn,
-            'GET /api/v1/files': () => json(200, []),
+            'GET /api/v1/files': () =>
+                json(200, { data: [], nextCursor: null }),
             'POST /api/v1/files': () =>
                 json(413, {
                     code: 'FileTooLarge',
@@ -98,7 +104,11 @@ describe('FilesPage', () => {
     it('deletes a file after a yes', async () => {
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/files': () => json(200, [file('f1', 'report.zip')]),
+            'GET /api/v1/files': () =>
+                json(200, {
+                    data: [file('f1', 'report.zip')],
+                    nextCursor: null,
+                }),
             'DELETE /api/v1/files/f1': () => json(204),
         });
 
@@ -120,7 +130,11 @@ describe('FilesPage', () => {
     it('puts an uploaded file at the end of the list, with no list request', async () => {
         const api = fakeApi({
             ...signedIn,
-            'GET /api/v1/files': () => json(200, [file('f1', 'report.zip')]),
+            'GET /api/v1/files': () =>
+                json(200, {
+                    data: [file('f1', 'report.zip')],
+                    nextCursor: null,
+                }),
             'POST /api/v1/files': () => json(201, file('f2', 'notes.txt', 5)),
         });
 

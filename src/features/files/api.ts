@@ -7,9 +7,9 @@ import { api, multipart, request } from '@shared/api/client';
 import type { FilePurpose, StoredFile } from '@shared/api/types';
 import {
     appendItem,
+    cursorPage,
     cursorPages,
     removeItem,
-    type Page,
 } from '@shared/api/paged-list';
 
 export { contentUrl } from '@shared/api/files';
@@ -28,22 +28,17 @@ const fileId = (file: StoredFile) => file.id;
 export const filesInfiniteQuery = () =>
     infiniteQueryOptions({
         queryKey: fileKeys.mine(),
-        queryFn: async ({ pageParam, signal }): Promise<Page<StoredFile>> => {
-            const files = await request<StoredFile[]>(
-                api.GET('/api/v1/files', {
-                    params: { query: { after: pageParam, limit: PAGE_SIZE } },
-                    signal,
-                })
-            );
-            // A full page: there may be more after it, after its last file.
-            return {
-                items: files,
-                next:
-                    files.length === PAGE_SIZE
-                        ? (files.at(-1)?.id ?? null)
-                        : null,
-            };
-        },
+        queryFn: async ({ pageParam, signal }) =>
+            cursorPage(
+                await request(
+                    api.GET('/api/v1/files', {
+                        params: {
+                            query: { cursor: pageParam, limit: PAGE_SIZE },
+                        },
+                        signal,
+                    })
+                )
+            ),
         ...cursorPages,
     });
 

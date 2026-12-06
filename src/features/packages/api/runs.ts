@@ -7,18 +7,13 @@ import {
     type QueryClient,
 } from '@tanstack/solid-query';
 import { api, request } from '@shared/api/client';
-import type {
-    BlockRun,
-    BlockRunDetails,
-    BlockRunPage,
-    RunStarted,
-} from '@shared/api/types';
+import type { BlockRun, BlockRunDetails, RunStarted } from '@shared/api/types';
 import {
+    cursorPage,
     cursorPages,
     patchItem,
     refreshHead,
     type CursorListOptions,
-    type Page,
 } from '@shared/api/paged-list';
 import { realtimeRule, type RealtimeRules } from '@shared/api/realtime-rules';
 import {
@@ -44,17 +39,12 @@ export const runId = (run: BlockRun) => run.runId;
 
 const RUNS_PAGE = 20;
 
-const pageOf = (page: BlockRunPage): Page<BlockRun> => ({
-    items: page.data,
-    next: page.nextCursor ?? null,
-});
-
 export const runsOfWorkflowInfiniteQuery = (id: string) =>
     infiniteQueryOptions({
         queryKey: runKeys.ofWorkflow(id),
         queryFn: async ({ pageParam, signal }) =>
-            pageOf(
-                await request<BlockRunPage>(
+            cursorPage(
+                await request(
                     api.GET('/api/v1/workflows/{id}/runs', {
                         params: {
                             path: { id },
@@ -72,8 +62,8 @@ export const runsOfPackageInfiniteQuery = (id: string) =>
     infiniteQueryOptions({
         queryKey: runKeys.ofPackage(id),
         queryFn: async ({ pageParam, signal }) =>
-            pageOf(
-                await request<BlockRunPage>(
+            cursorPage(
+                await request(
                     api.GET('/api/v1/workflow-packages/{id}/runs', {
                         params: {
                             path: { id },

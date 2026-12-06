@@ -594,7 +594,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        'application/json': components['schemas']['BlockRunPageResponse'];
+                        'application/json': components['schemas']['BlockRunResponseCursorPageResponse'];
                     };
                 };
                 /** @description Bad Request */
@@ -1331,12 +1331,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's files, oldest first, a page at a time: pass the last id as `after`. */
+        /** The caller's files, oldest first, a page at a time (pass the answer's nextCursor as `cursor`). */
         get: {
             parameters: {
                 query?: {
                     purpose?: components['schemas']['FilePurpose'];
-                    after?: string;
+                    cursor?: string;
                     limit?: number;
                 };
                 header?: never;
@@ -1351,7 +1351,16 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        'application/json': components['schemas']['FileResponse'][];
+                        'application/json': components['schemas']['FileResponseCursorPageResponse'];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
                     };
                 };
             };
@@ -2315,13 +2324,13 @@ export interface paths {
         };
         /**
          * A page of notifications, newest first, and how many in the inbox are
-         *     unread. `after` is the `nextCursor` of the page before.
+         *     unread. `cursor` is the `nextCursor` of the page before.
          */
         get: {
             parameters: {
                 query?: {
+                    cursor?: string;
                     limit?: number;
-                    after?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2336,6 +2345,15 @@ export interface paths {
                     };
                     content: {
                         'application/json': components['schemas']['NotificationInboxResponse'];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
                     };
                 };
             };
@@ -2903,11 +2921,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** The caller's sessions, oldest first, a page at a time (pass the answer's nextCursor as `cursor`). */
         get: {
             parameters: {
                 query?: {
-                    After?: string;
-                    Limit?: number;
+                    cursor?: string;
+                    limit?: number;
                 };
                 header?: never;
                 path?: never;
@@ -2922,6 +2941,15 @@ export interface paths {
                     };
                     content: {
                         'application/json': components['schemas']['SessionResponseCursorPageResponse'];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
                     };
                 };
             };
@@ -4306,7 +4334,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        'application/json': components['schemas']['BlockRunPageResponse'];
+                        'application/json': components['schemas']['BlockRunResponseCursorPageResponse'];
                     };
                 };
                 /** @description Bad Request */
@@ -4960,7 +4988,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        'application/json': components['schemas']['BlockRunPageResponse'];
+                        'application/json': components['schemas']['BlockRunResponseCursorPageResponse'];
                     };
                 };
                 /** @description Bad Request */
@@ -5342,12 +5370,6 @@ export interface components {
             /** @description Until it expires: its output, variables and errors, as the runner wrote them. */
             result?: unknown;
         };
-        BlockRunPageResponse: {
-            /** @description The runs, newest first. */
-            data: components['schemas']['BlockRunResponse'][];
-            /** @description Where the next page starts; null: this is the last. */
-            nextCursor?: string | null;
-        };
         BlockRunResponse: {
             /**
              * Format: uuid
@@ -5405,6 +5427,19 @@ export interface components {
              * @description Block errors it had.
              */
             errorCount?: number | null;
+        };
+        /**
+         * @description One page of a list, the same for every list of the API: send
+         *     `nextCursor` back as the `cursor` parameter for the next page.
+         *     The cursor is opaque; one the list did not give is refused (400).
+         */
+        BlockRunResponseCursorPageResponse: {
+            /** @description The page's items, in the list's order. */
+            data: components['schemas']['BlockRunResponse'][];
+            /** @description The cursor of the next page; null on the last page. */
+            nextCursor?: string | null;
+            /** @description Whether a next page exists (nextCursor is not null). */
+            readonly hasMore: boolean;
         };
         /** @description A block type as the editor sees it: what to draw and which form to show. */
         BlockTypeResponse: {
@@ -5583,6 +5618,19 @@ export interface components {
              * @description When it was uploaded.
              */
             createdAt: string;
+        };
+        /**
+         * @description One page of a list, the same for every list of the API: send
+         *     `nextCursor` back as the `cursor` parameter for the next page.
+         *     The cursor is opaque; one the list did not give is refused (400).
+         */
+        FileResponseCursorPageResponse: {
+            /** @description The page's items, in the list's order. */
+            data: components['schemas']['FileResponse'][];
+            /** @description The cursor of the next page; null on the last page. */
+            nextCursor?: string | null;
+            /** @description Whether a next page exists (nextCursor is not null). */
+            readonly hasMore: boolean;
         };
         GatewayConnectRequest: {
             /** @description The Discord bot connection to connect with. */
@@ -5771,10 +5819,17 @@ export interface components {
              */
             updatedAt: string;
         };
-        /** @description One page of a cursor-paginated list; pass NextCursor to get the next one. */
+        /**
+         * @description One page of a list, the same for every list of the API: send
+         *     `nextCursor` back as the `cursor` parameter for the next page.
+         *     The cursor is opaque; one the list did not give is refused (400).
+         */
         NoteResponseCursorPageResponse: {
+            /** @description The page's items, in the list's order. */
             data: components['schemas']['NoteResponse'][];
+            /** @description The cursor of the next page; null on the last page. */
             nextCursor?: string | null;
+            /** @description Whether a next page exists (nextCursor is not null). */
             readonly hasMore: boolean;
         };
         NoteShareResponse: {
@@ -5787,16 +5842,17 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description A page of notifications, as every list's page, with the inbox's unread count. */
         NotificationInboxResponse: {
             /** @description The newest notifications first. */
-            items: components['schemas']['NotificationResponse'][];
+            data: components['schemas']['NotificationResponse'][];
+            /** @description The `cursor` of the next, older page; null on the last page. */
+            nextCursor?: string | null;
             /**
              * Format: int32
              * @description How many in the inbox are unread.
              */
             unread: number;
-            /** @description The `after` of the next, older page; null on the last page. */
-            nextCursor?: string | null;
         };
         NotificationResponse: {
             /**
@@ -5941,10 +5997,17 @@ export interface components {
              */
             updatedAt: string;
         };
-        /** @description One page of a cursor-paginated list; pass NextCursor to get the next one. */
+        /**
+         * @description One page of a list, the same for every list of the API: send
+         *     `nextCursor` back as the `cursor` parameter for the next page.
+         *     The cursor is opaque; one the list did not give is refused (400).
+         */
         PackageResponseCursorPageResponse: {
+            /** @description The page's items, in the list's order. */
             data: components['schemas']['PackageResponse'][];
+            /** @description The cursor of the next page; null on the last page. */
             nextCursor?: string | null;
+            /** @description Whether a next page exists (nextCursor is not null). */
             readonly hasMore: boolean;
         };
         PackageShareResponse: {
@@ -6210,10 +6273,17 @@ export interface components {
             userId: string;
             deviceId?: string | null;
         };
-        /** @description One page of a cursor-paginated list; pass NextCursor to get the next one. */
+        /**
+         * @description One page of a list, the same for every list of the API: send
+         *     `nextCursor` back as the `cursor` parameter for the next page.
+         *     The cursor is opaque; one the list did not give is refused (400).
+         */
         SessionResponseCursorPageResponse: {
+            /** @description The page's items, in the list's order. */
             data: components['schemas']['SessionResponse'][];
+            /** @description The cursor of the next page; null on the last page. */
             nextCursor?: string | null;
+            /** @description Whether a next page exists (nextCursor is not null). */
             readonly hasMore: boolean;
         };
         ShareNoteRequest: {
