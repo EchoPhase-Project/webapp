@@ -374,6 +374,16 @@ describe('createSubmit with an idempotent description', () => {
 });
 
 describe('newIdempotencyKey', () => {
+    it('uses randomUUID where the page has it', () => {
+        const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+        const spy = vi.spyOn(crypto, 'randomUUID').mockReturnValue(uuid);
+        try {
+            expect(newIdempotencyKey()).toBe(uuid);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
     it('makes a version 4 UUID without randomUUID (a page over plain HTTP has none)', () => {
         // Kept to put back: the test takes it away, as a plain-HTTP page has none.
         // eslint-disable-next-line no-restricted-properties

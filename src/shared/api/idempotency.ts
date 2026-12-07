@@ -19,11 +19,19 @@ export const isIdempotent = (options: { meta?: Record<string, unknown> }) =>
     options.meta?.idempotent === true;
 
 /**
- * A new key: a random UUID (version 4). From `getRandomValues`, not
- * `randomUUID`, which a page served over plain HTTP (a self-hosted server
- * on a LAN address) does not have.
+ * A new key: a random UUID (version 4). `randomUUID` where the page has it;
+ * a page served over plain HTTP (a self-hosted server on a LAN address) is
+ * not a secure context and has none, so the key is then made from
+ * `getRandomValues`, which every page has.
  */
 export function newIdempotencyKey(): string {
+    // The one place that may call it: the check for a missing one is here.
+    // eslint-disable-next-line no-restricted-properties
+    return crypto.randomUUID?.() ?? uuidFromRandomValues();
+}
+
+/** A version 4 UUID: 16 random bytes with the version and variant bits set. */
+function uuidFromRandomValues(): string {
     const b = crypto.getRandomValues(new Uint8Array(16));
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;

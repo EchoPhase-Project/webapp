@@ -133,13 +133,14 @@ export default defineConfig([
             'no-console': ['error', { allow: ['warn', 'error'] }],
             // A page served over plain HTTP (a self-hosted server on a LAN
             // address) has no randomUUID: it threw on every idempotent save.
+            // newIdempotencyKey() uses it with a fallback.
             'no-restricted-properties': [
                 'error',
                 {
                     object: 'crypto',
                     property: 'randomUUID',
                     message:
-                        'Not in a page over plain HTTP. Use newIdempotencyKey() or crypto.getRandomValues.',
+                        'Not in a page over plain HTTP. Use newIdempotencyKey(), which falls back to getRandomValues.',
                 },
             ],
             '@typescript-eslint/no-restricted-imports': [
