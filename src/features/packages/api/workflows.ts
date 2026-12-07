@@ -17,10 +17,9 @@ import type {
 } from '@shared/api/types';
 import { packageKeys } from '@features/packages/api/packages';
 import {
-    changedItemOf,
+    changedRule,
     heldAtStamp,
-    realtimeRule,
-    removedIdOf,
+    removedRule,
     type RealtimeRules,
 } from '@shared/api/realtime-rules';
 
@@ -244,11 +243,15 @@ const refreshWorkflowLists = (queryClient: QueryClient) => {
  */
 export const workflowRealtime: RealtimeRules = {
     events: {
-        'workflow.changed': realtimeRule({
-            parse: (e) => changedItemOf(e.workflow),
-            apply: (item, queryClient) => {
+        'workflow.changed': changedRule(
+            (e) => e.workflow,
+            (item, queryClient) => {
                 if (
-                    heldAtStamp(queryClient, workflowKeys.detail(item.id), item)
+                    heldAtStamp(
+                        queryClient,
+                        workflowQuery(item.id).queryKey,
+                        item
+                    )
                 )
                     return;
                 void queryClient.invalidateQueries({
@@ -256,23 +259,23 @@ export const workflowRealtime: RealtimeRules = {
                 });
                 refreshWorkflowLists(queryClient);
             },
-            fallback: (queryClient) => {
+            (queryClient) => {
                 void queryClient.invalidateQueries({
                     queryKey: workflowKeys.all,
                 });
                 refreshWorkflowLists(queryClient);
-            },
-        }),
-        'workflow.removed': realtimeRule({
-            parse: (e) => removedIdOf(e.workflow),
-            apply: (id, queryClient) => {
+            }
+        ),
+        'workflow.removed': removedRule(
+            (e) => e.workflow,
+            (id, queryClient) => {
                 queryClient.removeQueries({
                     queryKey: workflowKeys.detail(id),
                 });
                 refreshWorkflowLists(queryClient);
             },
-            fallback: refreshWorkflowLists,
-        }),
+            refreshWorkflowLists
+        ),
     },
     keys: [workflowKeys.all],
 };

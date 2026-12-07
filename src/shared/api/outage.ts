@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js';
 import type { ErrorItem, ServiceStatus } from '@shared/api/types';
+import { isRecord } from '@shared/lib/is-record';
 
 /**
  * The service being away: under maintenance (the server says so, 503 with
@@ -46,9 +47,6 @@ async function jsonOf(res: Response): Promise<unknown> {
         return undefined;
     }
 }
-
-const isRecord = (body: unknown): body is Record<string, unknown> =>
-    typeof body === 'object' && body !== null && !Array.isArray(body);
 
 /** An ErrorBody of the contract. */
 const isErrorBody = (body: unknown): body is ErrorItem =>

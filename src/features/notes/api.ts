@@ -14,10 +14,10 @@ import {
 } from '@shared/api/idempotency';
 import type { Note, NoteInput, NoteShare } from '@shared/api/types';
 import {
-    changedItemOf,
+    changedRule,
     heldAtStamp,
-    realtimeRule,
-    removedIdOf,
+    refreshOf,
+    removedRule,
     type RealtimeRules,
 } from '@shared/api/realtime-rules';
 
@@ -199,10 +199,10 @@ export const unshareNoteMutation = (queryClient: QueryClient, id: string) =>
  */
 export const noteRealtime: RealtimeRules = {
     events: {
-        'note.changed': realtimeRule({
-            parse: (e) => changedItemOf(e.note),
-            apply: (note, queryClient) => {
-                if (heldAtStamp(queryClient, noteKeys.detail(note.id), note))
+        'note.changed': changedRule(
+            (e) => e.note,
+            (note, queryClient) => {
+                if (heldAtStamp(queryClient, noteQuery(note.id).queryKey, note))
                     return;
                 void queryClient.invalidateQueries({
                     queryKey: noteKeys.detail(note.id),
@@ -211,20 +211,13 @@ export const noteRealtime: RealtimeRules = {
                     queryKey: noteKeys.lists(),
                 });
             },
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({ queryKey: noteKeys.all }),
-        }),
-        'note.removed': realtimeRule({
-            parse: (e) => removedIdOf(e.note),
-            apply: (id, queryClient) => {
-                queryClient.removeQueries({ queryKey: noteKeys.detail(id) });
-                void queryClient.invalidateQueries({
-                    queryKey: noteKeys.lists(),
-                });
-            },
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({ queryKey: noteKeys.all }),
-        }),
+            refreshOf(noteKeys.all)
+        ),
+        'note.removed': removedRule(
+            (e) => e.note,
+            (id, queryClient) => void gone(queryClient, id),
+            refreshOf(noteKeys.all)
+        ),
     },
     keys: [noteKeys.all],
 };

@@ -9,9 +9,9 @@ import { cursorPage, cursorPages, removeItem } from '@shared/api/paged-list';
 import { endSession } from '@shared/api/session-provider';
 import type { Session } from '@shared/api/types';
 import {
-    changedItemOf,
-    realtimeRule,
-    removedIdOf,
+    changedRule,
+    refreshOf,
+    removedRule,
     type RealtimeRules,
 } from '@shared/api/realtime-rules';
 
@@ -78,31 +78,22 @@ export const revokeAllSessionsMutation = () =>
  */
 export const sessionRealtime: RealtimeRules = {
     events: {
-        'session.changed': realtimeRule({
-            parse: (e) => changedItemOf(e.session),
-            apply: (_, queryClient) =>
-                void queryClient.invalidateQueries({
-                    queryKey: sessionKeys.mine(),
-                }),
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({
-                    queryKey: sessionKeys.all,
-                }),
-        }),
-        'session.removed': realtimeRule({
-            parse: (e) => removedIdOf(e.session),
-            apply: (id, queryClient) =>
+        'session.changed': changedRule(
+            (e) => e.session,
+            (_, queryClient) => refreshOf(sessionKeys.mine())(queryClient),
+            refreshOf(sessionKeys.all)
+        ),
+        'session.removed': removedRule(
+            (e) => e.session,
+            (id, queryClient) =>
                 removeItem<Session>(
                     queryClient,
                     sessionKeys.mine(),
                     id,
                     (session) => session.id
                 ),
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({
-                    queryKey: sessionKeys.all,
-                }),
-        }),
+            refreshOf(sessionKeys.all)
+        ),
     },
     keys: [sessionKeys.all],
 };

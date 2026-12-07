@@ -4,9 +4,7 @@ import type {
     RunCompleted,
     RunProgress,
 } from '@shared/api/types';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
+import { isRecord } from '@shared/lib/is-record';
 
 const isCount = (value: unknown): value is number | null | undefined =>
     value == null || typeof value === 'number';

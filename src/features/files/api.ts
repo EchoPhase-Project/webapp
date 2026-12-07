@@ -11,9 +11,9 @@ import {
 } from '@shared/api/idempotency';
 import type { FilePurpose, StoredFile } from '@shared/api/types';
 import {
-    changedItemOf,
-    realtimeRule,
-    removedIdOf,
+    changedRule,
+    refreshOf,
+    removedRule,
     type RealtimeRules,
 } from '@shared/api/realtime-rules';
 import {
@@ -94,22 +94,17 @@ export const deleteFileMutation = (queryClient: QueryClient) =>
  */
 export const fileRealtime: RealtimeRules = {
     events: {
-        'file.changed': realtimeRule({
-            parse: (e) => changedItemOf(e.file),
-            apply: (_, queryClient) =>
-                void queryClient.invalidateQueries({
-                    queryKey: fileKeys.mine(),
-                }),
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({ queryKey: fileKeys.all }),
-        }),
-        'file.removed': realtimeRule({
-            parse: (e) => removedIdOf(e.file),
-            apply: (id, queryClient) =>
+        'file.changed': changedRule(
+            (e) => e.file,
+            (_, queryClient) => refreshOf(fileKeys.mine())(queryClient),
+            refreshOf(fileKeys.all)
+        ),
+        'file.removed': removedRule(
+            (e) => e.file,
+            (id, queryClient) =>
                 removeItem(queryClient, fileKeys.mine(), id, fileId),
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({ queryKey: fileKeys.all }),
-        }),
+            refreshOf(fileKeys.all)
+        ),
     },
     keys: [fileKeys.all],
 };

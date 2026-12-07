@@ -3,8 +3,8 @@ import { api, multipart, request } from '@shared/api/client';
 import { authKeys } from '@shared/api/auth';
 import type { PasswordChange, StoredFile, User } from '@shared/api/types';
 import {
-    changedItemOf,
-    realtimeRule,
+    changedRule,
+    refreshOf,
     type RealtimeRules,
 } from '@shared/api/realtime-rules';
 
@@ -51,20 +51,17 @@ export const changePasswordMutation = (queryClient: QueryClient) =>
             queryClient.invalidateQueries({ queryKey: authKeys.me() }),
     });
 
-const refreshMe = (queryClient: QueryClient) =>
-    void queryClient.invalidateQueries({ queryKey: authKeys.me() });
-
 /**
  * The profile changed elsewhere (name, user name, picture, time zone): the
  * user is asked again, so the header and menus of every tab follow.
  */
 export const profileRealtime: RealtimeRules = {
     events: {
-        'user.changed': realtimeRule({
-            parse: (e) => changedItemOf(e.user),
-            apply: (_, queryClient) => refreshMe(queryClient),
-            fallback: refreshMe,
-        }),
+        'user.changed': changedRule(
+            (e) => e.user,
+            (_, queryClient) => refreshOf(authKeys.me())(queryClient),
+            refreshOf(authKeys.me())
+        ),
     },
     keys: [authKeys.me()],
 };

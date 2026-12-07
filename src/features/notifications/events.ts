@@ -1,8 +1,6 @@
 import type { IncomingEvent } from '@shared/api/realtime-rules';
 import type { AppNotification } from '@shared/api/types';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
+import { isRecord } from '@shared/lib/is-record';
 
 /**
  * The notification a `notification.created` event carries, when it has the

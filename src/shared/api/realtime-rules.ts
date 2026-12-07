@@ -1,4 +1,5 @@
-import type { QueryClient, QueryKey } from '@tanstack/solid-query';
+import type { DataTag, QueryClient, QueryKey } from '@tanstack/solid-query';
+import { isRecord } from '@shared/lib/is-record';
 import type { RealtimeEvent } from './types';
 
 /** A server event as the gateway sends it: `{ type, ...data }`, unchecked. */
@@ -63,8 +64,8 @@ export interface ChangedItem {
 
 /** The `{ id, stamp }` of a change event, checked; undefined for another shape. */
 export function changedItemOf(value: unknown): ChangedItem | undefined {
-    if (typeof value !== 'object' || value === null) return undefined;
-    const { id, stamp } = value as { id?: unknown; stamp?: unknown };
+    if (!isRecord(value)) return undefined;
+    const { id, stamp } = value;
     if (typeof id !== 'string') return undefined;
     if (stamp != null && typeof stamp !== 'string') return undefined;
     return { id, stamp: stamp ?? null };
@@ -72,24 +73,57 @@ export function changedItemOf(value: unknown): ChangedItem | undefined {
 
 /** The id of a `<noun>.removed` event, checked; undefined for another shape. */
 export function removedIdOf(value: unknown): string | undefined {
-    if (typeof value !== 'object' || value === null) return undefined;
-    const { id } = value as { id?: unknown };
-    return typeof id === 'string' ? id : undefined;
+    if (!isRecord(value)) return undefined;
+    return typeof value.id === 'string' ? value.id : undefined;
 }
 
 /**
  * Whether the cache holds the item at this stamp already: the change was
- * made here (this tab saved it and kept the answer), nothing to load.
+ * made here (this tab saved it and kept the answer), nothing to load. The
+ * key is a query's (`noteQuery(id).queryKey`), whose data must have a
+ * stamp: a key of data without one does not compile, as it could never
+ * match.
  */
 export function heldAtStamp(
     queryClient: QueryClient,
-    key: QueryKey,
+    queryKey: DataTag<QueryKey, { stamp: string }, unknown>,
     item: ChangedItem
 ): boolean {
     if (!item.stamp) return false;
-    const held = queryClient.getQueryData<{ stamp?: unknown }>(key);
-    return held?.stamp === item.stamp;
+    return queryClient.getQueryData(queryKey)?.stamp === item.stamp;
 }
+
+/**
+ * The rule of a `<noun>.changed` event: `field` picks the `{ id, stamp }`
+ * of the event (`(e) => e.note`), `apply` reacts to it, `fallback` covers an
+ * event of another shape.
+ */
+export const changedRule = <E extends RealtimeEventType>(
+    field: (event: IncomingEvent<E>) => unknown,
+    apply: (item: ChangedItem, queryClient: QueryClient) => void,
+    fallback: (queryClient: QueryClient) => void
+): RealtimeRule<E, ChangedItem> => ({
+    parse: (event) => changedItemOf(field(event)),
+    apply,
+    fallback,
+});
+
+/** The rule of a `<noun>.removed` event: as `changedRule`, with the id. */
+export const removedRule = <E extends RealtimeEventType>(
+    field: (event: IncomingEvent<E>) => unknown,
+    apply: (id: string, queryClient: QueryClient) => void,
+    fallback: (queryClient: QueryClient) => void
+): RealtimeRule<E, string> => ({
+    parse: (event) => removedIdOf(field(event)),
+    apply,
+    fallback,
+});
+
+/** A fallback (or an apply) that loads the open queries of a key again. */
+export const refreshOf =
+    (queryKey: QueryKey) =>
+    (queryClient: QueryClient): void =>
+        void queryClient.invalidateQueries({ queryKey });
 
 /** Builds a rule with its parsed type checked between `parse` and `apply`. */
 export const realtimeRule = <E extends RealtimeEventType, T>(

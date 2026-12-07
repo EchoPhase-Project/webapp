@@ -24,10 +24,10 @@ import type {
 } from '@shared/api/types';
 import { cursorPage, cursorPages } from '@shared/api/paged-list';
 import {
-    changedItemOf,
+    changedRule,
     heldAtStamp,
-    realtimeRule,
-    removedIdOf,
+    refreshOf,
+    removedRule,
     type RealtimeRules,
 } from '@shared/api/realtime-rules';
 
@@ -424,10 +424,16 @@ export const leavePackageMutation = (queryClient: QueryClient) =>
  */
 export const packageRealtime: RealtimeRules = {
     events: {
-        'package.changed': realtimeRule({
-            parse: (e) => changedItemOf(e.package),
-            apply: (item, queryClient) => {
-                if (heldAtStamp(queryClient, packageKeys.detail(item.id), item))
+        'package.changed': changedRule(
+            (e) => e.package,
+            (item, queryClient) => {
+                if (
+                    heldAtStamp(
+                        queryClient,
+                        packageQuery(item.id).queryKey,
+                        item
+                    )
+                )
                     return;
                 void queryClient.invalidateQueries({
                     queryKey: packageKeys.detail(item.id),
@@ -436,24 +442,13 @@ export const packageRealtime: RealtimeRules = {
                     queryKey: packageKeys.mine(),
                 });
             },
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({
-                    queryKey: packageKeys.all,
-                }),
-        }),
-        'package.removed': realtimeRule({
-            parse: (e) => removedIdOf(e.package),
-            apply: (id, queryClient) => {
-                queryClient.removeQueries({ queryKey: packageKeys.detail(id) });
-                void queryClient.invalidateQueries({
-                    queryKey: packageKeys.mine(),
-                });
-            },
-            fallback: (queryClient) =>
-                void queryClient.invalidateQueries({
-                    queryKey: packageKeys.all,
-                }),
-        }),
+            refreshOf(packageKeys.all)
+        ),
+        'package.removed': removedRule(
+            (e) => e.package,
+            (id, queryClient) => void gonePackage(queryClient, id),
+            refreshOf(packageKeys.all)
+        ),
     },
     keys: [packageKeys.all],
 };

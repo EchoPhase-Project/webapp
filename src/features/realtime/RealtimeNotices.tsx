@@ -9,6 +9,7 @@ import { useI18n } from '@shared/i18n/i18n-context';
 import Button from '@shared/ui/Button';
 import Card from '@shared/ui/Card';
 import './notices.scss';
+import { isRecord } from '@shared/lib/is-record';
 
 interface Notice {
     id: number;
@@ -21,8 +22,8 @@ const MaxNotices = 5;
 // A text field of an event's data, by the contract's name (a renamed field
 // fails the compiler); '' when the event does not have it.
 const textOf = <T,>(data: unknown, key: keyof T & string): string => {
-    if (typeof data !== 'object' || data === null) return '';
-    const value = (data as Record<string, unknown>)[key];
+    if (!isRecord(data)) return '';
+    const value = data[key];
     return typeof value === 'string' ? value : '';
 };
 
