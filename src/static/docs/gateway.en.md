@@ -20,11 +20,23 @@ Every message is a JSON text message. Protocol messages are `{ "op": <code>, "d"
 
 ## Handshake and intents
 
-An intent is a group of events: `blocks` (runs), `notifications`, `connections`, `impersonation`, `login`. Ask for the ones you need:
+An intent is a group of events. Ask for the ones you need:
+
+- `blocks`: your runs (started, progress, a failed block, done).
+- `notifications`: new, read and deleted notifications.
+- `connections`: your connections (changed, removed, needs signing in again; a Discord gateway that stopped).
+- `notes`, `workflows` (packages and workflows), `files`, `api_clients`: changes of these items.
+- `login`: your sessions (a new sign-in, a session ended).
+- `account`: your profile.
+- `impersonation`: someone started acting as you.
 
 `{ "op": 0, "d": { "intents": ["blocks", "notifications"] } }`
 
 The server answers with `op` 1, the handshake ack: the intents you got, `heartbeatInterval` in milliseconds, `resync` and `cursor`. If your token does not allow an intent, the server answers with `op` 9 (error) instead. `GET /api/v1/gateway/intents` lists every intent and whether your token allows it. To change the intents later, send `op` 6 (adjust) with the full new list.
+
+## Changes of your data
+
+When an item you can read changes, the gateway sends `<noun>.changed` with its `id` and `stamp`, or `<noun>.removed` with its `id`: for example `{ "type": "note.changed", "note": { "id": "…", "stamp": "…" } }`. The event does not carry the item: load it again from the REST API, with your own access. If you hold the item with the same `stamp`, you have the change already (you made it). A `stamp` of `null` means: load it again. Items shared with you send these events too, and an item no longer shared with you sends `removed`.
 
 ## Keep it open
 
