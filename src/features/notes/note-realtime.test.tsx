@@ -4,6 +4,7 @@ import { screen, waitFor } from '@solidjs/testing-library';
 import { sessionClient } from '@shared/api/session-provider';
 import { fakeApi, json, signedIn } from '@shared/testing/fake-api';
 import { renderPage } from '@shared/testing/render-page';
+import { expectNoA11yViolations } from '@shared/testing/axe';
 import { bindRealtimeRules } from '@shared/api/realtime-rules';
 import { fakeRealtimeFeed } from '@shared/testing/realtime-feed';
 import { noteKeys, noteRealtime } from './api';
@@ -57,6 +58,7 @@ describe('noteRealtime', () => {
 
         expect(await screen.findByText('Plan')).toBeTruthy();
         expect(lists()).toBe(2);
+        await expectNoA11yViolations();
     });
 
     it('leaves the cache alone for a change it holds at that stamp (this tab saved it)', async () => {
