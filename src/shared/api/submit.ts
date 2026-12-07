@@ -7,7 +7,7 @@ import {
 } from '@tanstack/solid-query';
 import { ApiError } from './client';
 import { groupErrors, type FormErrors } from './errors';
-import { fingerprintOf, isIdempotent } from './idempotency';
+import { fingerprintOf, isIdempotent, newIdempotencyKey } from './idempotency';
 import type { ErrorItem } from './types';
 
 const NoErrors: FormErrors = {};
@@ -159,7 +159,7 @@ export function createSubmit(fields: readonly string[] = []) {
             const values = fingerprintOf(variables);
             const last = open.get(slot);
             const key =
-                last?.values === values ? last.key : crypto.randomUUID();
+                last?.values === values ? last.key : newIdempotencyKey();
             open.set(slot, { values, key });
             try {
                 // An idempotent description's variables are an object with

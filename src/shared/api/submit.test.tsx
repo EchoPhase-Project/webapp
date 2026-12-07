@@ -8,6 +8,7 @@ import { FORM } from './errors';
 import {
     fingerprintOf,
     IdempotentMeta,
+    newIdempotencyKey,
     type IdempotentVariables,
 } from './idempotency';
 import { sessionClient } from './session-provider';
@@ -341,6 +342,28 @@ describe('createSubmit with an idempotent description', () => {
         await update.run({ id: 'n1', title: 'x' });
 
         expect(seen).toEqual([{ id: 'n1', title: 'x' }]);
+    });
+});
+
+describe('newIdempotencyKey', () => {
+    it('makes a version 4 UUID without randomUUID (a page over plain HTTP has none)', () => {
+        const randomUUID = crypto.randomUUID;
+        Object.defineProperty(crypto, 'randomUUID', {
+            value: undefined,
+            configurable: true,
+        });
+        try {
+            const key = newIdempotencyKey();
+            expect(key).toMatch(
+                /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+            );
+            expect(newIdempotencyKey()).not.toBe(key);
+        } finally {
+            Object.defineProperty(crypto, 'randomUUID', {
+                value: randomUUID,
+                configurable: true,
+            });
+        }
     });
 });
 
