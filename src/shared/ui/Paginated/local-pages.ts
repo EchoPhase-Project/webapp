@@ -22,6 +22,14 @@ export function createLocalPages<T>(
 
     const total = () => Math.max(1, Math.ceil(items().length / size()));
     const loadedPages = () => Math.min(count(), total());
+
+    // Fewer pages now: so many are loaded, and pages that come back are
+    // shown only after "Show more" again.
+    createEffect(
+        on(total, (pages) => {
+            if (count() > pages) setCount(pages);
+        })
+    );
     const pages = (): T[][] =>
         Array.from({ length: loadedPages() }, (_, i) =>
             items().slice(i * size(), (i + 1) * size())

@@ -106,6 +106,32 @@ describe('createLocalPages', () => {
         expect(shown()).toEqual(['item4', 'item6']);
     });
 
+    it('stays on the page it moved back to when the gone page comes back', () => {
+        const { setItems, shown } = renderLocal({ mode: 'pages' });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        setItems(named(6));
+        expect(shown()).toEqual(['item4', 'item5', 'item6']);
+
+        setItems(named(7));
+
+        expect(shown()).toEqual(['item4', 'item5', 'item6']);
+    });
+
+    it('mode more: pages that come back wait for "Show more"', () => {
+        const { setItems, shown } = renderLocal();
+        fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+        expect(shown()).toHaveLength(7);
+        setItems(named(3));
+        expect(shown()).toHaveLength(3);
+
+        setItems(named(7));
+
+        expect(shown()).toHaveLength(3);
+        expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
+    });
+
     it('starts on the first page for another search', () => {
         const { setQ, shown } = renderLocal({ count: 12 });
         fireEvent.click(screen.getByRole('button', { name: 'Show more' }));

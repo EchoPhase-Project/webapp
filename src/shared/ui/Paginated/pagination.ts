@@ -72,6 +72,16 @@ export function createPagination<T>(
     const items = (): T[] =>
         mode() === 'pages' ? (list.pages()[shown()] ?? []) : list.items();
 
+    // A list whole on the client lost its last pages (items removed): the
+    // page asked for follows, so a page that comes back later does not
+    // jump the view forward on its own. (A server list's further page is
+    // one on its way, not one lost.)
+    createEffect(
+        on(last, (l) => {
+            if (list.pageCount && wanted() > l) setWanted(Math.max(0, l));
+        })
+    );
+
     createEffect(
         on(
             list.key,
