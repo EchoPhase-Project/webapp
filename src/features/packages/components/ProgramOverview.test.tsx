@@ -19,11 +19,14 @@ const run = (runId: string, status: string) => ({
     createdAt: '2026-10-25T10:00:00Z',
 });
 
-function renderWith(status: string) {
+function renderWith(status: string, newer: ReturnType<typeof run>[] = []) {
     fakeApi({
         ...signedIn,
         'GET /api/v1/workflows/w1/runs': () =>
-            json(200, { data: [run('r1', status)], nextCursor: null }),
+            json(200, {
+                data: [...newer, run('r1', status)],
+                nextCursor: null,
+            }),
     });
     const live: RunLive = {
         steps: 2,
@@ -50,6 +53,12 @@ describe('ProgramOverview', () => {
         expect(item('Print').classList).toContain('workflow-block--now');
         expect(within(item('WebhookTrigger')).getByText('failed')).toBeTruthy();
         await expectNoA11yViolations();
+    });
+
+    it('marks the running run, not a newer one that is only queued', async () => {
+        const { item } = renderWith('running', [run('r2', 'queued')]);
+
+        expect(await within(item('Print')).findByText('now')).toBeTruthy();
     });
 
     it('marks nothing once the run is done', async () => {

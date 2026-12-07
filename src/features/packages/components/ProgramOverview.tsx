@@ -11,18 +11,24 @@ import { isBusy } from '@features/packages/format';
 /**
  * What a workflow is: its blocks in order (its triggers have tabs of their
  * own). While a run of it is busy, the block it did last is marked "now",
- * and the blocks that failed in it "failed": from the run's live events,
- * with no request of their own.
+ * and the blocks that failed in it "failed": from the run's live events.
+ * It asks for the first page of the workflow's runs, to know which run is
+ * busy (shared with the runs tab).
  */
 export default function ProgramOverview(props: { workflow: Workflow }) {
     const t = useLocalizer('workflows');
     const runs = useInfiniteQuery(() =>
         runsOfWorkflowInfiniteQuery(props.workflow.id)
     );
-    // The newest run that is not done yet: on the first page (newest first).
-    const running = createMemo(() =>
-        runs.data?.pages[0]?.items.find((run) => isBusy(run.status))
-    );
+    // The run that is on a block now: a running one before a queued one (a
+    // queued run, newer, has no block yet). On the first page, newest first.
+    const running = createMemo(() => {
+        const items = runs.data?.pages[0]?.items ?? [];
+        return (
+            items.find((run) => run.status === 'running') ??
+            items.find((run) => isBusy(run.status))
+        );
+    });
     const live = useQuery(() => ({
         ...runLiveQuery(running()?.runId ?? ''),
         enabled: !!running(),
