@@ -7,6 +7,10 @@ on:
         branches: ['main']
     workflow_dispatch:
 
+# Read only by default; a job that needs more says so itself.
+permissions:
+    contents: read
+
 env:
     MISE_AUTO_INSTALL: 'false'
 
