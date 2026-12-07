@@ -296,11 +296,14 @@ describe('createSubmit with an idempotent description', () => {
     }
 
     const ok = () => Promise.resolve({ id: 'n1', title: 'x' });
-    const fail = (status: number) => () =>
-        Promise.reject(new ApiError([{ code: 'X', message: 'x' }], status));
+    const fail =
+        (status: number, code = 'X') =>
+        () =>
+            Promise.reject(new ApiError([{ code, message: 'x' }], status));
+    const inProgress = fail(409, 'IdempotencyKeyInProgress');
 
-    it('sends the same key again after a lost answer, a 409 or a 5xx, while the values stay', async () => {
-        const { run, keys } = withCreate([fail(0), fail(409), fail(503), ok]);
+    it('sends the same key again after a lost answer, a 409 in progress or a 5xx, while the values stay', async () => {
+        const { run, keys } = withCreate([fail(0), inProgress, fail(503), ok]);
 
         for (let i = 0; i < 4; i++) await run.run({ title: 'x' });
 
@@ -308,15 +311,40 @@ describe('createSubmit with an idempotent description', () => {
         expect(new Set(keys).size).toBe(1);
     });
 
-    it('takes a new key after a success, a refusal, or changed values', async () => {
-        const { run, keys } = withCreate([ok, fail(400), fail(0), ok]);
+    it('takes a new key after a success, a refusal, a conflict of the action, or changed values', async () => {
+        const { run, keys } = withCreate([
+            ok,
+            fail(400),
+            fail(409),
+            fail(0),
+            ok,
+        ]);
 
         await run.run({ title: 'x' }); // success
         await run.run({ title: 'x' }); // refused
+        await run.run({ title: 'x' }); // the action's own 409, kept by the server
         await run.run({ title: 'x' }); // lost
         await run.run({ title: 'y' }); // changed after the lost one
 
-        expect(new Set(keys).size).toBe(4);
+        expect(new Set(keys).size).toBe(5);
+    });
+
+    it('a submit that ends does not drop the key of one that started meanwhile', async () => {
+        let finishFirst: (() => void) | undefined;
+        const first = () =>
+            new Promise<Note>((resolve) => {
+                finishFirst = () => resolve({ id: 'n1', title: 'x' });
+            });
+        const { run, keys } = withCreate([first, fail(0), ok]);
+
+        const a = run.run({ title: 'x' });
+        await vi.waitFor(() => expect(finishFirst).toBeDefined());
+        await run.run({ title: 'y' }); // lost while the first still runs
+        finishFirst?.();
+        await a;
+        await run.run({ title: 'y' }); // its retry
+
+        expect(keys[2]).toBe(keys[1]);
     });
 
     it('keeps a key per row for runFor', async () => {

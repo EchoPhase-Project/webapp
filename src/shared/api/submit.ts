@@ -154,6 +154,11 @@ export function createSubmit(fields: readonly string[] = []) {
         // Per run or runFor key: the key of the last submit whose answer is unknown.
         const open = new Map<string, { values: string; key: string }>();
 
+        // Only its own key: a submit that started meanwhile keeps its own.
+        const forget = (slot: string, key: string) => {
+            if (open.get(slot)?.key === key) open.delete(slot);
+        };
+
         const call = (slot: string, variables: TVariables) => async () => {
             if (!once) return saving.mutateAsync(variables);
             const values = fingerprintOf(variables);
@@ -168,10 +173,10 @@ export function createSubmit(fields: readonly string[] = []) {
                     ...(variables as object),
                     idempotencyKey: key,
                 } as TVariables);
-                open.delete(slot);
+                forget(slot, key);
                 return data;
             } catch (e) {
-                if (answered(e)) open.delete(slot);
+                if (answered(e)) forget(slot, key);
                 throw e;
             }
         };
@@ -202,12 +207,17 @@ export function createSubmit(fields: readonly string[] = []) {
 }
 
 /**
- * The server decided (a refusal, 4xx): sending again would be another
- * submit. Not a lost answer (0), the first call still running (409), or a
- * server error (5xx): a repeat with the same key is safe.
+ * The server decided (a refusal, 4xx; a 409 of the action itself, such as a
+ * conflict): it keeps that answer under the key, so sending again would get
+ * it again. Not a lost answer (0), the first call still running (409
+ * IdempotencyKeyInProgress), or a server error (5xx): a repeat with the
+ * same key is safe.
  */
 const answered = (e: unknown) =>
     e instanceof ApiError &&
     e.status >= 400 &&
     e.status < 500 &&
-    e.status !== 409;
+    !(e.status === 409 && e.errors[0]?.code === InProgress);
+
+/** The code of the 409 for a key whose first call still runs (IdempotencyErrors). */
+const InProgress = 'IdempotencyKeyInProgress';
