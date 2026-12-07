@@ -129,6 +129,19 @@ export default defineConfig([
                 { patterns: [noParent, iconLibraries] },
             ],
             'no-restricted-syntax': ['error', ...ownControls, devTools],
+            // A debug print left in: warnings and errors stay, for real faults.
+            'no-console': ['error', { allow: ['warn', 'error'] }],
+            // A page served over plain HTTP (a self-hosted server on a LAN
+            // address) has no randomUUID: it threw on every idempotent save.
+            'no-restricted-properties': [
+                'error',
+                {
+                    object: 'crypto',
+                    property: 'randomUUID',
+                    message:
+                        'Not in a page over plain HTTP. Use newIdempotencyKey() or crypto.getRandomValues.',
+                },
+            ],
             '@typescript-eslint/no-restricted-imports': [
                 'error',
                 { patterns: [apiLayer] },

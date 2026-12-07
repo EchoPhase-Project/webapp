@@ -39,6 +39,12 @@ const devAid = `export const extra = import.meta.env.DEV ? 1 : 0;
 const devToolsAid = `export const extra = import.meta.env.DEV_TOOLS ? 1 : 0;
 `;
 
+const debugPrint = `export const go = () => console.log('here');
+`;
+
+const randomUuid = `export const id = () => crypto.randomUUID();
+`;
+
 describe('the lint rules', { timeout: 60_000 }, () => {
     it('stop a component that calls the API', async () => {
         expect(
@@ -104,5 +110,23 @@ describe('the lint rules', { timeout: 60_000 }, () => {
         expect(
             await rulesBroken(devToolsAid, 'src/app/Router.tsx')
         ).not.toContain('no-restricted-syntax');
+    });
+
+    it('stop a debug print, and let warnings and errors stay', async () => {
+        expect(
+            await rulesBroken(debugPrint, 'src/features/notes/api.ts')
+        ).toContain('no-console');
+        expect(
+            await rulesBroken(
+                `export const go = () => console.warn('x');\n`,
+                'src/features/notes/api.ts'
+            )
+        ).not.toContain('no-console');
+    });
+
+    it('stop crypto.randomUUID (not in a page over plain HTTP)', async () => {
+        expect(
+            await rulesBroken(randomUuid, 'src/shared/api/submit.ts')
+        ).toContain('no-restricted-properties');
     });
 });

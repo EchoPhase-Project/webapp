@@ -375,6 +375,8 @@ describe('createSubmit with an idempotent description', () => {
 
 describe('newIdempotencyKey', () => {
     it('makes a version 4 UUID without randomUUID (a page over plain HTTP has none)', () => {
+        // Kept to put back: the test takes it away, as a plain-HTTP page has none.
+        // eslint-disable-next-line no-restricted-properties
         const randomUUID = crypto.randomUUID;
         Object.defineProperty(crypto, 'randomUUID', {
             value: undefined,
