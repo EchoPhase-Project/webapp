@@ -256,9 +256,16 @@ function gonePackage(queryClient: QueryClient, id: string) {
 export const createPackageMutation = (queryClient: QueryClient) =>
     mutationOptions({
         mutationKey: [...packageKeys.all, 'create'] as const,
-        mutationFn: (body: PackageInput) =>
+        meta: IdempotentMeta,
+        mutationFn: ({
+            idempotencyKey,
+            ...body
+        }: PackageInput & IdempotentVariables) =>
             request<WorkflowPackage>(
-                api.POST('/api/v1/workflow-packages', { body })
+                api.POST('/api/v1/workflow-packages', {
+                    params: { header: idempotencyHeader({ idempotencyKey }) },
+                    body,
+                })
             ),
         onSuccess: (pkg) => savedPackage(queryClient, pkg),
     });

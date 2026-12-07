@@ -821,7 +821,10 @@ export interface paths {
                 query?: {
                     workflow?: string;
                 };
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path: {
                     runId: string;
                 };
@@ -858,6 +861,15 @@ export interface paths {
                 };
                 /** @description Conflict */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3890,7 +3902,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -3913,6 +3928,24 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4686,7 +4719,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Runs the request once for this key: a repeat with the same body gets the first response (kept a day, with the header Idempotent-Replayed); another body gets 422; a repeat while the first runs gets 409. */
+                    'Idempotency-Key'?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -4718,6 +4754,24 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['ErrorBody'];
+                    };
+                };
+                /** @description Unprocessable Content */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6267,7 +6321,7 @@ export interface components {
             id: string;
             /**
              * Format: uuid
-             * @description Its concurrency stamp after the change; absent when it has none. Equal to the stamp held: the change is known already.
+             * @description Its concurrency stamp after the change; null when it has none, or when the change is beside it (a share), so load the item again. Equal to the stamp held: the change is known already.
              */
             stamp?: string | null;
         };
@@ -7221,6 +7275,11 @@ export interface components {
             webhooks: components['schemas']['WorkflowWebhookResponse'][];
             /** @description Its ScheduleTriggers and when each fires next. */
             schedules: components['schemas']['WorkflowScheduleResponse'][];
+            /**
+             * Format: uuid
+             * @description Changes on every save (also of its name or its switch): a workflow.changed event with this stamp is a change already held.
+             */
+            stamp: string;
         };
         WorkflowScheduleResponse: {
             /**
