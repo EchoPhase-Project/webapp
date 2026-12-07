@@ -130,27 +130,28 @@ server contract. Do not write a response type manually in `types.ts`.
 - If a list comes one page at a time, use `createPagedList(describe)` from
   `@shared/api/paged-list`. `describe` gives the `…InfiniteQuery` description
   from the API file of the feature, with `cursorPages`. The helper adds
-  the pages to the list.
+  the pages to the list. A new search is a new key, and Query cancels the
+  request for the old key. Thus, a page does not keep a cursor or a
+  stale-answer guard of its own.
 - Every list of the server answers in one form (`data`, `nextCursor`). In
   the description, send `pageParam` as the `cursor` parameter, and give the
   answer to `cursorPage(answer)`. Do not map the answer yourself.
-  `structure.test.ts` finds a description that does not obey this rule. A new search is a new key, and Query cancels the
-  request for the old key. Thus, a page does not keep a cursor or a
-  stale-answer guard of its own.
+  `structure.test.ts` finds a description that does not obey this rule.
 - Show such a list with `Paginated` from `@shared/ui/Paginated`. Do not
   write "Show more", `LoadError`, or the empty text around the list.
   `Paginated` uses the states of `QueryState`, and a failed next page shows
   under the items. Thus, all lists in pages behave in the same way.
-- If a list comes whole from one response or from other data (the API
-  clients, the webhooks of a workflow), use `createLocalPages(items,
-{ pageSize, key })` from `@shared/ui/Paginated`. Show it with `Paginated`
+- If a list comes whole from one response or from other data, use
+  `createLocalPages(items, { pageSize, key })` from `@shared/ui/Paginated`.
+  Examples are the API clients and the webhooks of a workflow. Show it with
+  `Paginated`
   as a list from the server. Do not slice an array into pages yourself.
   The two sources then give the same modes, focus, and live region.
 - Give `createLocalPages` a `key` for a search or a filter. A new key starts
   on the first page. A change of the items keeps the page.
 - A list from `createLocalPages` knows the number of its pages. Thus, in
   `mode="pages"` it shows "Page 2 of 5" as a choice, and the user can go to
-  any page. A list from the server has only cursors, so it shows
+  any page. A list from the server has only cursors. Thus, it shows only
   "Page 2".
 - Use `mode="more"` (the default) for a list that grows: "Show more" adds
   the next page. Add `auto` to load the next page when the end of the list
@@ -224,7 +225,9 @@ apply.
   invalidate the details and the lists of the item.
 - In the rule for `<noun>.removed`, remove the details of the item. Remove
   the item from its list with `removeItem`, or invalidate the list.
-  `src/app/realtime-rules.test.ts` fails if a change event of the contract
+- Write these rules with `changedRule` and `removedRule`. In `removedRule`,
+  call the function that the delete mutation of the feature uses.
+- `src/app/realtime-rules.test.ts` fails if a change event of the contract
   has no rule.
 - For a reaction on the screen (a notice, an announcement), use
   `useRealtimeEvent` in the component. Do not change the cache there.

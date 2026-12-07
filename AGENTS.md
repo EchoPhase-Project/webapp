@@ -108,8 +108,8 @@ The full rules are in [data.md](docs/contributing/data.md) and
 - To send a file, use `multipart(fields)`. Do not write `as unknown as` for
   a body.
 - If the contract gives an action the `Idempotency-Key` header, add
-  `meta: IdempotentMeta` and send `idempotencyHeader(v)`. `createSubmit`
-  gives the key.
+  `meta: IdempotentMeta` to its description. Send `idempotencyHeader(v)`
+  in the call. `createSubmit` gives the key.
 - If a description needs a different `staleTime`, set it in the
   description.
 - Show the states of a read with `QueryState` from `@shared/ui/QueryState`:
@@ -198,9 +198,9 @@ onOk)` from `@shared/ui/ConfirmDialog`. Open the dialog with `ask(item)`,
 The full rules are in
 [data.md](docs/contributing/data.md#realtime-events).
 
-- If an event changes data in the cache, write a rule in the
-  `<noun>Realtime` object of the API file of the feature. Add the object
-  to `src/app/realtime-rules.ts`.
+- If an event changes data in the cache, write a rule for it. Put the rule
+  in the `<noun>Realtime` object of the API file of the feature. Add the
+  object to `src/app/realtime-rules.ts`.
 - Do not change the cache in a `useRealtimeEvent` subscriber. Use the
   subscriber only for a reaction on the screen.
 - Put the keys that the events keep current in `keys`. If the server

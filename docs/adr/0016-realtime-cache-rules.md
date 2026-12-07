@@ -1,7 +1,7 @@
 # 0016. Realtime events change the cache through rules; components only react
 
 - Status: Accepted
-- Date: 2026-12-05
+- Date: 2026-12-05 (replay before the refresh and data change events 2026-12-06, rule factories 2026-12-07)
 
 ## Context
 
