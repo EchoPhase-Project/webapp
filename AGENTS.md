@@ -402,6 +402,16 @@ The full rules are in [tests.md](docs/contributing/tests.md).
 - Each component test includes the axe check:
   `await expectNoA11yViolations()` from `shared/testing/axe`.
 
+## Dependencies
+
+Renovate updates the dependencies of this repository: packages, tools,
+images, and GitHub Actions. Its settings are in `renovate.json`.
+
+- Do not add Dependabot or another update tool.
+- Pin each GitHub Action to a commit SHA, with the version in a comment:
+  `uses: owner/action@<sha> # v1.2.3`. Renovate updates the SHA and the
+  comment.
+
 ## Commits
 
 Use Conventional Commits. CI examines the commit messages.
