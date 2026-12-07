@@ -170,7 +170,7 @@ describe('realtimeRules', () => {
             [detail, { id: 'x1', stamp: 's1' }],
         ]);
 
-        feed.emit(type, { [noun]: { id: 'x1' } } as never);
+        feed.emit(type, { [noun]: { id: 'x1' } });
 
         expect(queryClient.getQueryData(detail)).toBeUndefined();
     });
